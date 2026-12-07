@@ -1,2238 +1,1574 @@
 <!DOCTYPE html>
 <html lang="ja">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>ドラゴンクエスト風 農業マスター - 肥料計算＆農家の大冒険RPG</title>
-  
-  <!-- Tailwind CSS CDN -->
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AgriLog - 肥料計算・作物成長記録クラウド</title>
+  <!-- Tailwind CSS -->
   <script src="https://cdn.tailwindcss.com"></script>
-  
-  <!-- Google Fonts for Retro Japanese 8-bit pixel aesthetic -->
+  <!-- Google Fonts: Noto Sans JP & Plus Jakarta Sans -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=DotGothic16&family=Press+Start+2P&display=swap" rel="stylesheet">
-
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700&display=swap" rel="stylesheet">
+  <!-- Font Awesome Icons -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"Noto Sans JP"', 'sans-serif'],
+            display: ['"Plus Jakarta Sans"', '"Noto Sans JP"', 'sans-serif'],
+          },
+          colors: {
+            agri: {
+              50: '#f2f8f3',
+              100: '#e0efe3',
+              200: '#c3dfc9',
+              300: '#98c7a4',
+              400: '#66a878',
+              500: '#428a57',
+              600: '#316e43',
+              700: '#275836',
+              800: '#21472d',
+              900: '#1c3b26',
+            },
+            soil: {
+              50: '#faf8f5',
+              100: '#f3efe8',
+              200: '#e6ddd0',
+              700: '#5c4d3c',
+              800: '#45392c',
+            }
+          }
+        }
+      }
+    }
+  </script>
   <style>
-    /* Retro DQ Typography & Base Styling */
     body {
-      font-family: 'DotGothic16', monospace;
-      background-color: #05070a;
-      color: #ffffff;
-      user-select: none;
-      -webkit-user-select: none;
-      touch-action: manipulation;
+      background-color: #faf8f5;
+      color: #1f2937;
+      -webkit-tap-highlight-color: transparent;
     }
-
-    .font-pixel-en {
-      font-family: 'Press Start 2P', monospace;
+    .glass-card {
+      background: rgba(255, 255, 255, 0.95);
+      backdrop-filter: blur(8px);
     }
-
-    /* Classic Dragon Quest Double Border Box */
-    .dq-window {
-      background-color: #000000;
-      border: 4px solid #ffffff;
-      outline: 2px solid #000000;
-      box-shadow: 0 0 15px rgba(255, 255, 255, 0.2);
-      position: relative;
-    }
-
-    .dq-window-gold {
-      background-color: #0c0a00;
-      border: 4px solid #ffd700;
-      outline: 2px solid #000000;
-      box-shadow: 0 0 20px rgba(255, 215, 0, 0.4);
-    }
-
-    .dq-window-silver {
-      background-color: #050b10;
-      border: 4px solid #c0c0c0;
-      outline: 2px solid #000000;
-      box-shadow: 0 0 15px rgba(192, 192, 192, 0.3);
-    }
-
-    .dq-window-bronze {
-      background-color: #100803;
-      border: 4px solid #cd7f32;
-      outline: 2px solid #000000;
-      box-shadow: 0 0 15px rgba(205, 127, 50, 0.3);
-    }
-
-    /* Menu Item Cursor */
-    .dq-btn {
-      position: relative;
-      transition: all 0.1s ease;
-      cursor: pointer;
-    }
-    .dq-btn:disabled {
-      opacity: 0.5;
-      cursor: not-allowed;
-    }
-    .dq-btn:not(:disabled)::before {
-      content: "▶";
-      position: absolute;
-      left: 0.25rem;
-      top: 50%;
-      transform: translateY(-50%);
-      opacity: 0;
-      color: #ffe600;
-      transition: opacity 0.15s;
-    }
-    .dq-btn:not(:disabled):hover::before, .dq-btn:not(:disabled):focus::before, .dq-btn.active::before {
-      opacity: 1;
-    }
-    .dq-btn:not(:disabled):hover, .dq-btn:not(:disabled):focus, .dq-btn.active {
-      padding-left: 1.5rem !important;
-      color: #ffe600;
-    }
-
-    /* Scrollbar Retro Style */
+    /* Custom scrollbar */
     ::-webkit-scrollbar {
-      width: 8px;
-      height: 8px;
+      width: 6px;
+      height: 6px;
     }
     ::-webkit-scrollbar-track {
-      background: #000;
-      border: 1px solid #333;
+      background: #f1f5f9;
     }
     ::-webkit-scrollbar-thumb {
-      background: #fff;
+      background: #cbd5e1;
+      border-radius: 9999px;
     }
-
-    /* Damage Floating Text Animation */
-    @keyframes floatUpFade {
-      0% { opacity: 1; transform: translateY(0) scale(1); }
-      50% { opacity: 1; transform: translateY(-30px) scale(1.3); }
-      100% { opacity: 0; transform: translateY(-60px) scale(0.9); }
-    }
-    .damage-pop {
-      position: absolute;
-      animation: floatUpFade 0.8s ease-out forwards;
-      pointer-events: none;
-      font-weight: bold;
-      text-shadow: 2px 2px 0 #000, -2px -2px 0 #000, 2px -2px 0 #000, -2px 2px 0 #000;
-      z-index: 50;
-    }
-
-    /* Flash Screen Animation for Critical Hits */
-    @keyframes critFlash {
-      0% { background-color: rgba(255, 255, 255, 0.8); }
-      100% { background-color: transparent; }
-    }
-    .flash-active {
-      animation: critFlash 0.25s ease-out;
-    }
-
-    /* Black Flash Screen Distortion Animation */
-    @keyframes kokusenFlash {
-      0% { background-color: rgba(0, 0, 0, 0.95); filter: invert(1); }
-      30% { background-color: rgba(120, 0, 0, 0.85); filter: contrast(250%); }
-      100% { background-color: transparent; filter: none; }
-    }
-    .kokusen-active {
-      animation: kokusenFlash 0.4s ease-out;
-    }
-
-    /* Enemy Attack Screen Shake */
-    @keyframes enemyAttackShake {
-      0% { transform: translate(0, 0); }
-      20% { transform: translate(-10px, 8px); }
-      40% { transform: translate(10px, -8px); }
-      60% { transform: translate(-8px, -5px); }
-      80% { transform: translate(8px, 5px); }
-      100% { transform: translate(0, 0); }
-    }
-    .shake-screen {
-      animation: enemyAttackShake 0.35s ease-in-out;
-    }
-
-    /* Zone Aura Animation */
-    @keyframes zonePulse {
-      0% { box-shadow: 0 0 10px rgba(239, 68, 68, 0.6), inset 0 0 15px rgba(239, 68, 68, 0.4); }
-      50% { box-shadow: 0 0 25px rgba(220, 38, 38, 0.9), inset 0 0 30px rgba(239, 68, 68, 0.7); }
-      100% { box-shadow: 0 0 10px rgba(239, 68, 68, 0.6), inset 0 0 15px rgba(239, 68, 68, 0.4); }
-    }
-    .zone-aura {
-      animation: zonePulse 1s infinite alternate;
-      border-color: #ef4444 !important;
-    }
-
-    /* Retro Pixel Gauge */
-    .dq-bar-fill {
-      transition: width 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+    ::-webkit-scrollbar-thumb:hover {
+      background: #94a3b8;
     }
   </style>
 </head>
-<body class="min-h-screen flex flex-col items-center justify-start p-2 sm:p-4 overflow-x-hidden">
+<body class="min-h-screen flex flex-col font-sans antialiased selection:bg-agri-200 selection:text-agri-900">
 
-  <!-- Flash Overlay for Critical Strikes -->
-  <div id="flashOverlay" class="fixed inset-0 pointer-events-none z-50"></div>
+  <!-- Toast Notification Container -->
+  <div id="toast-container" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 max-w-sm w-full pointer-events-none px-4 sm:px-0"></div>
 
-  <!-- Audio Context Activation Shield -->
-  <div id="audioStartOverlay" onclick="enableAudio()" class="fixed inset-0 bg-black/80 z-40 flex flex-col items-center justify-center p-4 text-center cursor-pointer">
-    <div class="dq-window p-6 max-w-md w-full animate-bounce">
-      <h2 class="text-2xl font-bold text-yellow-300 mb-2">🐉 ぼうけんの旅へ！</h2>
-      <p class="text-gray-300 text-sm mb-4">画面をタップして BGM＆8ビット効果音 を有効にしてください</p>
-      <div class="text-xs bg-white/10 p-2 rounded text-emerald-300">【クリック / タップでスタート】</div>
-    </div>
-  </div>
-
-  <!-- Global Header / Auth Status Bar -->
-  <header class="w-full max-w-5xl mb-4">
-    <div class="dq-window p-3 flex flex-wrap items-center justify-between gap-3">
-      <div class="flex items-center gap-3">
-        <span class="text-2xl">🌾</span>
-        <div>
-          <h1 class="text-lg sm:text-xl font-bold text-yellow-300 leading-tight">ドラゴンクエスト風 農業マスター</h1>
-          <p class="text-xs text-gray-400">肥料計算の館 ＆ 農家の大冒険RPG（世界ランキング対応）</p>
+  <!-- Firebase Config Modal (For GitHub Pages Self-Hosting) -->
+  <div id="config-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/60 backdrop-blur-sm p-4">
+    <div class="bg-white rounded-2xl shadow-2xl max-w-lg w-full overflow-hidden border border-stone-200 animate-fade-in">
+      <div class="bg-agri-700 text-white px-6 py-4 flex items-center justify-between">
+        <div class="flex items-center gap-2.5">
+          <i class="fa-solid fa-fire text-amber-300 text-lg"></i>
+          <h3 class="font-bold text-lg">Firebase プロジェクト接続設定</h3>
         </div>
-      </div>
-
-      <!-- User DQ Status Frame -->
-      <div class="flex items-center gap-3 bg-gray-900 border-2 border-white/40 p-2 text-xs">
-        <div id="userAvatar" class="w-8 h-8 rounded bg-yellow-600 flex items-center justify-center text-lg font-bold border border-white">
-          勇
-        </div>
-        <div>
-          <div id="userName" class="text-yellow-300 font-bold truncate max-w-[120px]">勇者ローレライ</div>
-          <div class="flex gap-2 text-gray-300">
-            <span>Lv.<span id="headerLv">1</span></span>
-            <span>G:<span id="headerGold" class="text-yellow-400">0</span></span>
-          </div>
-        </div>
-        <button id="authBtn" onclick="handleAuthAction()" class="dq-btn border border-white px-2 py-1 bg-black text-xs hover:bg-yellow-900">
-          ログイン
+        <button onclick="closeConfigModal()" class="text-white/80 hover:text-white p-1.5 rounded-lg transition">
+          <i class="fa-solid fa-xmark text-xl"></i>
         </button>
       </div>
-    </div>
-  </header>
-
-  <!-- Auth Gate Screen (Shown when logged out) -->
-  <div id="authGate" class="w-full max-w-2xl my-auto py-8">
-    <div class="dq-window p-6 text-center">
-      <div class="text-5xl my-4">⚔️🌾🏆</div>
-      <h2 class="text-2xl sm:text-3xl font-bold text-yellow-300 mb-2">ぼうけんのしょをつくる</h2>
-      <p class="text-sm text-gray-300 mb-6 leading-relaxed">
-        Googleアカウントでログインすると、肥料計算の履歴を保存し、<br class="hidden sm:inline">
-        世界中の農家勇者たちと「世界勇者番付（世界ランキング）」で競い合うことができます！
-      </p>
-
-      <div class="space-y-3 max-w-xs mx-auto">
-        <button onclick="loginWithGoogle()" class="w-full dq-btn bg-emerald-800 border-2 border-white text-white font-bold py-3 px-4 text-sm hover:bg-emerald-700 shadow-lg">
-          🔑 Googleアカウントでログイン
-        </button>
-        <button onclick="loginGuest()" class="w-full dq-btn bg-gray-800 border-2 border-white/60 text-gray-300 py-2 px-4 text-xs hover:bg-gray-700">
-          👤 ゲストで冒険をはじめる（ローカルプレイ）
-        </button>
-      </div>
-
-      <div class="mt-8 text-xs text-gray-400 border-t border-gray-700 pt-4 text-left">
-        <p class="font-bold text-yellow-400 mb-1">【冒険者の心得】</p>
-        <ul class="list-disc list-inside space-y-1">
-          <li>10a, m², 坪, 反単位での精密肥料N-P-K計算</li>
-          <li>「ガンガンいこうぜ！」ボタンによる自動施肥最適化機能</li>
-          <li>リアルタイムスコア反映！世界勇者番付で1位を目指せ！</li>
-        </ul>
-      </div>
-    </div>
-  </div>
-
-  <!-- Main Application Container (Shown after Login / Guest) -->
-  <main id="mainApp" class="w-full max-w-5xl flex-col gap-4 hidden">
-
-    <!-- Navigation Command Menu (DQ Style) -->
-    <nav class="dq-window p-2 mb-2">
-      <div class="grid grid-cols-2 sm:grid-cols-5 gap-2 text-sm text-center">
-        <button onclick="switchTab('rpg')" id="nav-rpg" class="dq-btn active p-2 border border-white/30 bg-gray-900 font-bold">
-          ⚔️ たたたかう
-        </button>
-        <button onclick="switchTab('calc')" id="nav-calc" class="dq-btn p-2 border border-white/30 bg-gray-900 font-bold">
-          🧪 肥料配合の館
-        </button>
-        <button onclick="switchTab('history')" id="nav-history" class="dq-btn p-2 border border-white/30 bg-gray-900 font-bold">
-          📜 ぼうけんの記録
-        </button>
-        <button onclick="switchTab('ranking')" id="nav-ranking" class="dq-btn p-2 border border-white/30 bg-gray-900 font-bold">
-          🏆 世界ランキング
-        </button>
-        <button onclick="switchTab('guide')" id="nav-guide" class="dq-btn p-2 border border-white/30 bg-gray-900 font-bold col-span-2 sm:col-span-1">
-          📖 ぼうけんの手引き
-        </button>
-      </div>
-    </nav>
-
-    <!-- TAB 1: DRAGON QUEST TURN-BASED RPG ("たたかう") -->
-    <section id="tab-rpg" class="grid grid-cols-1 md:grid-cols-3 gap-4">
-      
-      <!-- Left Screen: Battle Stage & Canvas -->
-      <div class="md:col-span-2 flex flex-col gap-3">
-        
-        <!-- Battle Window -->
-        <div id="battleWindow" class="dq-window p-4 flex flex-col items-center justify-between min-h-[380px] relative overflow-hidden bg-gradient-to-b from-slate-950 via-slate-900 to-emerald-950">
-          
-          <!-- Stage & Turn Status Header -->
-          <div class="w-full flex justify-between items-center bg-black/80 p-2 border border-white/40 text-xs sm:text-sm">
-            <div class="text-yellow-300 font-bold flex items-center gap-1">
-              <span>🏰</span> 第 <span id="rpgStageDisplay" class="text-xl text-white">1</span> 階層 : <span id="stageNameDisplay" class="text-emerald-400">始まりの農道</span>
-            </div>
-            <div class="flex items-center gap-2">
-              <div id="turnIndicator" class="px-2 py-0.5 bg-yellow-950 border border-yellow-400 text-yellow-300 font-bold text-xs">
-                ⚔️ 勇者のターン
-              </div>
-              <div id="zoneBadge" class="hidden px-2 py-0.5 bg-red-950 border border-red-500 text-red-400 font-bold text-xs animate-pulse rounded">
-                ⚡ ゾーン (集中120%): 残り<span id="zoneTimerDisplay">3</span>ターン
-              </div>
-            </div>
-          </div>
-
-          <!-- Hero & Monster Status Bar Container -->
-          <div class="w-full grid grid-cols-2 gap-2 my-2">
-            <!-- Hero Status Window in Battle -->
-            <div class="dq-window bg-black/90 p-2 text-xs border border-blue-400">
-              <div class="text-blue-300 font-bold text-xs truncate flex justify-between">
-                <span>🛡️ 勇者</span>
-                <span class="text-gray-400">Lv.<span id="battleHeroLv">1</span></span>
-              </div>
-              <!-- Hero HP Gauge -->
-              <div class="mt-1">
-                <div class="flex justify-between text-[10px] text-emerald-400 font-bold">
-                  <span>HP</span>
-                  <span><span id="heroCurHp">100</span>/<span id="heroMaxHp">100</span></span>
-                </div>
-                <div class="w-full bg-gray-900 h-2.5 border border-white rounded-none overflow-hidden mt-0.5">
-                  <div id="heroHpBar" class="dq-bar-fill bg-emerald-500 h-full w-full"></div>
-                </div>
-              </div>
-              <!-- Hero MP Gauge -->
-              <div class="mt-1">
-                <div class="flex justify-between text-[10px] text-cyan-400 font-bold">
-                  <span>MP</span>
-                  <span><span id="heroCurMp">30</span>/<span id="heroMaxMp">30</span></span>
-                </div>
-                <div class="w-full bg-gray-900 h-2 border border-white rounded-none overflow-hidden mt-0.5">
-                  <div id="heroMpBar" class="dq-bar-fill bg-cyan-500 h-full w-full"></div>
-                </div>
-              </div>
-            </div>
-
-            <!-- Monster Status Window in Battle -->
-            <div class="dq-window bg-black/90 p-2 text-xs border border-red-500">
-              <div id="monsterName" class="text-yellow-300 font-bold text-xs truncate">スライムキャベツ</div>
-              <!-- Monster HP Gauge -->
-              <div class="mt-1">
-                <div class="flex justify-between text-[10px] text-red-400 font-bold">
-                  <span>HP</span>
-                  <span><span id="monsterCurHp">120</span>/<span id="monsterMaxHp">120</span></span>
-                </div>
-                <div class="w-full bg-gray-800 h-2.5 border border-white rounded-none overflow-hidden mt-0.5">
-                  <div id="monsterHpBar" class="dq-bar-fill bg-red-600 h-full w-full"></div>
-                </div>
-              </div>
-              <div class="mt-1 flex justify-between text-[10px] text-gray-400">
-                <span>攻撃力: <span id="monsterAtk">12</span></span>
-                <span>守備力: <span id="monsterDef">2</span></span>
-              </div>
-            </div>
-          </div>
-
-          <!-- Canvas Monster Graphics -->
-          <div class="relative my-1 flex flex-col items-center justify-center cursor-pointer group" onclick="executePlayerAttack()">
-            <div class="relative">
-              <canvas id="monsterCanvas" width="200" height="180" class="drop-shadow-[0_10px_10px_rgba(0,0,0,0.8)] transition-transform duration-75 group-active:scale-95"></canvas>
-            </div>
-          </div>
-
-          <!-- Battle Message Log -->
-          <div class="w-full dq-window bg-black p-2.5 text-xs min-h-[60px] max-h-[70px] overflow-y-auto border border-white text-emerald-300 leading-relaxed" id="battleLog">
-            まものが 現れた！ コマンドを 選択してください！
-          </div>
-        </div>
-
-        <!-- DQ Command Menu & Spells & Taijutsu -->
-        <div class="dq-window p-3 space-y-3">
-          
-          <!-- Basic Actions -->
-          <div>
-            <div class="text-xs text-yellow-300 font-bold mb-1.5 flex justify-between items-center">
-              <span>⚔️ 基本コマンド</span>
-              <span class="text-gray-400">攻撃力: <span id="rpgTapDmg" class="text-white">15</span> / 守備力: <span id="rpgDef" class="text-white">5</span></span>
-            </div>
-            <div class="grid grid-cols-3 gap-2 text-xs">
-              <button onclick="executePlayerAttack()" id="cmd-attack" class="dq-btn p-2 border-2 border-yellow-400 bg-yellow-950 text-yellow-300 font-bold hover:bg-yellow-800 text-center">
-                ⚔️ たたたかう
-              </button>
-              <button onclick="executePlayerDefend()" id="cmd-defend" class="dq-btn p-2 border border-white bg-gray-900 text-cyan-300 font-bold hover:bg-cyan-950 text-center">
-                🛡️ ぼうぎょ (半減)
-              </button>
-              <button onclick="executePlayerHeal()" id="cmd-heal" class="dq-btn p-2 border border-white bg-gray-900 text-emerald-300 font-bold hover:bg-emerald-950 text-center">
-                🧪 薬草回復 (MP:3)
-              </button>
-            </div>
-          </div>
-
-          <!-- Spells Section -->
-          <div class="border-t border-white/20 pt-2">
-            <div class="text-xs text-yellow-300 font-bold mb-1.5 flex justify-between items-center">
-              <span>✨ じゅもん (呪文)</span>
-            </div>
-            <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-1.5 text-xs">
-              <button onclick="useSkill('baikilt')" id="skill-baikilt" class="dq-btn p-1.5 border border-white bg-gray-900 text-left hover:bg-yellow-950">
-                <div class="font-bold text-yellow-400 text-[11px]">バイキルト</div>
-                <div class="text-[9px] text-gray-400">MP:3 (攻撃3倍/3Turn)</div>
-              </button>
-              <button onclick="useSkill('melazoma')" id="skill-melazoma" class="dq-btn p-1.5 border border-white bg-gray-900 text-left hover:bg-red-950">
-                <div class="font-bold text-red-400 text-[11px]">メラゾーマ</div>
-                <div class="text-[9px] text-gray-400">MP:5 (超火炎)</div>
-              </button>
-              <button onclick="useSkill('madante')" id="skill-madante" class="dq-btn p-1.5 border border-white bg-gray-900 text-left hover:bg-pink-950">
-                <div class="font-bold text-pink-400 text-[11px]">マダンテ</div>
-                <div class="text-[9px] text-gray-400">MP:15 (究極爆発)</div>
-              </button>
-              <button onclick="useSkill('avadakedavra')" id="skill-avadakedavra" class="dq-btn p-1.5 border border-white bg-gray-900 text-left hover:bg-emerald-950">
-                <div class="font-bold text-emerald-300 text-[11px]">アバダケダブラ</div>
-                <div class="text-[9px] text-gray-400">MP:8 (即死光線)</div>
-              </button>
-              <button onclick="useSkill('parpunte')" id="skill-parpunte" class="dq-btn p-1.5 border border-white bg-gray-900 text-left hover:bg-purple-950">
-                <div class="font-bold text-purple-400 text-[11px]">パルプンテ</div>
-                <div class="text-[9px] text-gray-400">MP:4 (奇跡!?)</div>
-              </button>
-            </div>
-          </div>
-
-          <!-- Taijutsu & Cursed Tools Section -->
-          <div class="border-t border-white/20 pt-2">
-            <div class="text-xs text-red-400 font-bold mb-1.5 flex justify-between items-center">
-              <span>🥋 体術 ＆ 呪具</span>
-            </div>
-            <div class="grid grid-cols-2 sm:grid-cols-4 gap-1.5 text-xs">
-              <button onclick="useSkill('kokusen')" id="skill-kokusen" class="dq-btn p-1.5 border-2 border-red-500 bg-black text-left hover:bg-red-950 shadow-[0_0_10px_rgba(239,68,68,0.6)]">
-                <div class="font-bold text-red-500 text-[11px] animate-pulse">⚡ 黒閃</div>
-                <div class="text-[9px] text-gray-300">MP:4 (ゾーン突入)</div>
-              </button>
-              <button onclick="useSkill('keiteiken')" id="skill-keiteiken" class="dq-btn p-1.5 border border-orange-500 bg-gray-900 text-left hover:bg-orange-950">
-                <div class="font-bold text-orange-400 text-[11px]">👊 逕庭拳</div>
-                <div class="text-[9px] text-gray-300">MP:3 (2段階追撃)</div>
-              </button>
-              <button onclick="useSkill('shakkondo')" id="skill-shakkondo" class="dq-btn p-1.5 border border-purple-500 bg-gray-900 text-left hover:bg-purple-950">
-                <div class="font-bold text-purple-400 text-[11px]">🗡️ 釈魂刀</div>
-                <div class="text-[9px] text-gray-300">MP:5 (守備無視)</div>
-              </button>
-              <button onclick="useSkill('amanosakahoko')" id="skill-amanosakahoko" class="dq-btn p-1.5 border border-cyan-500 bg-gray-900 text-left hover:bg-cyan-950">
-                <div class="font-bold text-cyan-400 text-[11px]">🔱 天逆鉾</div>
-                <div class="text-[9px] text-gray-300">MP:4 (解呪一撃)</div>
-              </button>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <!-- Right Screen: Hero Status & Helpers (どうぐ / 助手) -->
-      <div class="flex flex-col gap-3">
-        
-        <!-- Hero Stats Status Window -->
-        <div class="dq-window p-4">
-          <h3 class="text-yellow-300 font-bold border-b border-white/40 pb-1 mb-2 text-sm flex items-center gap-2">
-            <span>🛡️</span> 勇者のステータス
-          </h3>
-          <div class="space-y-2 text-xs">
-            <div class="flex justify-between">
-              <span class="text-gray-400">レベル:</span>
-              <span class="font-bold text-yellow-300">Lv.<span id="statLevel">1</span></span>
-            </div>
-            <div class="flex justify-between">
-              <span class="text-gray-400">経験値 (EXP):</span>
-              <span class="text-white"><span id="statExp">0</span> / <span id="statNextExp">100</span></span>
-            </div>
-            <div class="w-full bg-gray-800 h-2 border border-white">
-              <div id="expBar" class="dq-bar-fill bg-blue-500 h-full w-0"></div>
-            </div>
-            <div class="flex justify-between pt-1">
-              <span class="text-gray-400">所持ゴールド:</span>
-              <span class="font-bold text-yellow-400"><span id="statGold">0</span> G</span>
-            </div>
-            <div class="flex justify-between">
-              <span class="text-gray-400">ターン追撃 (仲間):</span>
-              <span class="text-emerald-400 font-bold"><span id="statAutoDps">0</span> /Turn</span>
-            </div>
-            <div class="flex justify-between">
-              <span class="text-gray-400">倒した魔物数:</span>
-              <span class="text-white"><span id="statKills">0</span> 匹</span>
-            </div>
-          </div>
-        </div>
-
-        <!-- Helper Shop / Auto Attack Mechanics -->
-        <div class="dq-window p-3 flex-1 flex flex-col">
-          <h3 class="text-yellow-300 font-bold border-b border-white/40 pb-1 mb-2 text-sm flex items-center gap-2">
-            <span>👨‍🌾</span> 仲間・農機具の雇用 (ターン追撃)
-          </h3>
-          <div class="space-y-2 overflow-y-auto max-h-[280px] pr-1">
-            
-            <!-- Helper 1 -->
-            <div class="p-2 border border-white/30 bg-black/60 flex items-center justify-between">
-              <div>
-                <div class="font-bold text-xs text-emerald-300">🧚 スプリンクラー妖精</div>
-                <div class="text-[10px] text-gray-400">追撃: +10 (所持: <span id="count-fairy">0</span>)</div>
-              </div>
-              <button onclick="buyHelper('fairy')" id="btn-fairy" class="dq-btn px-2 py-1 border border-white text-xs bg-yellow-900 hover:bg-yellow-700">
-                <span id="cost-fairy">50</span> G
-              </button>
-            </div>
-
-            <!-- Helper 2 -->
-            <div class="p-2 border border-white/30 bg-black/60 flex items-center justify-between">
-              <div>
-                <div class="font-bold text-xs text-cyan-300">🚜 トラクターゴーレム</div>
-                <div class="text-[10px] text-gray-400">追撃: +80 (所持: <span id="count-tractor">0</span>)</div>
-              </div>
-              <button onclick="buyHelper('tractor')" id="btn-tractor" class="dq-btn px-2 py-1 border border-white text-xs bg-yellow-900 hover:bg-yellow-700">
-                <span id="cost-tractor">300</span> G
-              </button>
-            </div>
-
-            <!-- Helper 3 -->
-            <div class="p-2 border border-white/30 bg-black/60 flex items-center justify-between">
-              <div>
-                <div class="font-bold text-xs text-purple-300">🦅 ドローンホーク</div>
-                <div class="text-[10px] text-gray-400">追撃: +400 (所持: <span id="count-drone">0</span>)</div>
-              </div>
-              <button onclick="buyHelper('drone')" id="btn-drone" class="dq-btn px-2 py-1 border border-white text-xs bg-yellow-900 hover:bg-yellow-700">
-                <span id="cost-drone">2000</span> G
-              </button>
-            </div>
-
-            <!-- Helper 4 -->
-            <div class="p-2 border border-white/30 bg-black/60 flex items-center justify-between">
-              <div>
-                <div class="font-bold text-xs text-red-300">🚀 自動施肥AIロケット</div>
-                <div class="text-[10px] text-gray-400">追撃: +2500 (所持: <span id="count-rocket">0</span>)</div>
-              </div>
-              <button onclick="buyHelper('rocket')" id="btn-rocket" class="dq-btn px-2 py-1 border border-white text-xs bg-yellow-900 hover:bg-yellow-700">
-                <span id="cost-rocket">15000</span> G
-              </button>
-            </div>
-
-          </div>
-        </div>
-
-      </div>
-    </section>
-
-    <!-- TAB 2: DQ FERTILIZER CALCULATOR ("肥料配合の館") -->
-    <section id="tab-calc" class="hidden flex-col gap-4">
-      <div class="dq-window p-4 sm:p-6">
-        <div class="flex flex-wrap justify-between items-center border-b border-white/40 pb-3 mb-4 gap-2">
-          <div>
-            <h2 class="text-xl font-bold text-yellow-300 flex items-center gap-2">
-              <span>🧪</span> 肥料配合の館（錬金術）
-            </h2>
-            <p class="text-xs text-gray-300">作物の目標成分量(N-P-K)に合わせて肥料の必要投入量を精密計算・最適化します</p>
-          </div>
-          <button onclick="autoOptimizeFertilizer()" class="dq-btn bg-yellow-600 hover:bg-yellow-500 text-black font-bold px-4 py-2 border-2 border-white text-xs shadow-lg">
-            ⚡ ガンガンいこうぜ！（自動最適化）
-          </button>
-        </div>
-
-        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
-          
-          <!-- Column 1: Settings & Crop Preset -->
-          <div class="space-y-4">
-            <div class="p-3 border border-white/30 bg-gray-900/80">
-              <h3 class="text-xs font-bold text-yellow-300 mb-2">1. 圃場面積と単位の設定</h3>
-              <div class="grid grid-cols-2 gap-2 text-xs">
-                <div>
-                  <label class="block text-gray-400 mb-1">面積数値</label>
-                  <input type="number" id="calcAreaInput" value="10" min="0.1" step="0.1" onchange="recalculateFertilizer()" class="w-full bg-black border border-white p-2 text-white font-mono">
-                </div>
-                <div>
-                  <label class="block text-gray-400 mb-1">単位</label>
-                  <select id="calcUnitSelect" onchange="recalculateFertilizer()" class="w-full bg-black border border-white p-2 text-white">
-                    <option value="10a">10アール (10a = 1000㎡)</option>
-                    <option value="m2">平方メートル (㎡)</option>
-                    <option value="tsubo">坪 (1坪 ≒ 3.3㎡)</option>
-                    <option value="tan">反 (1反 ≒ 991.7㎡)</option>
-                  </select>
-                </div>
-              </div>
-            </div>
-
-            <div class="p-3 border border-white/30 bg-gray-900/80">
-              <h3 class="text-xs font-bold text-yellow-300 mb-2">2. 作物プリセット選択</h3>
-              <select id="cropPresetSelect" onchange="applyCropPreset()" class="w-full bg-black border border-white p-2 text-xs text-white mb-3">
-                <option value="tomato">🍅 トマト (N:15, P:20, K:18 g/㎡)</option>
-                <option value="cucumber">🥒 キュウリ (N:20, P:18, K:22 g/㎡)</option>
-                <option value="eggplant">🍆 ナス (N:22, P:18, K:22 g/㎡)</option>
-                <option value="spinach">🥬 ホウレンソウ (N:12, P:15, K:12 g/㎡)</option>
-                <option value="cabbage">🥬 キャベツ (N:25, P:20, K:20 g/㎡)</option>
-                <option value="onion">🧅 ネギ (N:20, P:15, K:20 g/㎡)</option>
-                <option value="rice">🌾 水稲 (N:8, P:8, K:8 g/㎡)</option>
-                <option value="custom">⚙️ カスタム入力</option>
-              </select>
-
-              <label class="block text-xs font-bold text-gray-300 mb-1">目標成分量 (kg / 10a換算)</label>
-              <div class="grid grid-cols-3 gap-2 text-xs">
-                <div>
-                  <span class="text-blue-400 font-bold">N (窒素)</span>
-                  <input type="number" id="targetN" value="15" step="0.1" onchange="recalculateFertilizer()" class="w-full bg-black border border-white p-1 text-white text-center font-mono mt-1">
-                </div>
-                <div>
-                  <span class="text-yellow-400 font-bold">P (リン酸)</span>
-                  <input type="number" id="targetP" value="20" step="0.1" onchange="recalculateFertilizer()" class="w-full bg-black border border-white p-1 text-white text-center font-mono mt-1">
-                </div>
-                <div>
-                  <span class="text-emerald-400 font-bold">K (加里)</span>
-                  <input type="number" id="targetK" value="18" step="0.1" onchange="recalculateFertilizer()" class="w-full bg-black border border-white p-1 text-white text-center font-mono mt-1">
-                </div>
-              </div>
-            </div>
-          </div>
-
-          <!-- Column 2: Fertilizer Selection List -->
-          <div class="lg:col-span-2 flex flex-col gap-4">
-            <div class="p-3 border border-white/30 bg-gray-900/80 flex-1">
-              <h3 class="text-xs font-bold text-yellow-300 mb-2 flex justify-between items-center">
-                <span>3. 使用する肥料と投入量指定</span>
-                <span class="text-[10px] text-gray-400">※単位: 指定圃場全体の総投入量(kg)</span>
-              </h3>
-
-              <div class="space-y-2 max-h-[300px] overflow-y-auto pr-1 text-xs" id="fertilizerInputsContainer">
-                <!-- Dynamic Fertilizer Row Elements populated by JS -->
-              </div>
-            </div>
-
-            <!-- N-P-K Status Gauges & Evaluation -->
-            <div class="dq-window bg-black p-4 border-2 border-white">
-              <h3 class="text-xs font-bold text-yellow-300 mb-3 border-b border-white/30 pb-1 flex justify-between">
-                <span>📊 施肥成分バランス診断</span>
-                <span id="balanceRatingText" class="text-emerald-400 font-bold">【状態: バッチリ】</span>
-              </h3>
-
-              <div class="space-y-3 text-xs">
-                <!-- N Gauge -->
-                <div>
-                  <div class="flex justify-between text-[11px] mb-1">
-                    <span class="text-blue-400 font-bold">窒素 (N): <span id="currentNVal">0</span> / <span id="targetNVal">15</span> kg</span>
-                    <span id="nStatusTag" class="text-gray-400">適量</span>
-                  </div>
-                  <div class="w-full bg-gray-900 h-3 border border-white">
-                    <div id="nBar" class="dq-bar-fill bg-blue-500 h-full w-0"></div>
-                  </div>
-                </div>
-
-                <!-- P Gauge -->
-                <div>
-                  <div class="flex justify-between text-[11px] mb-1">
-                    <span class="text-yellow-400 font-bold">リン酸 (P): <span id="currentPVal">0</span> / <span id="targetPVal">20</span> kg</span>
-                    <span id="pStatusTag" class="text-gray-400">適量</span>
-                  </div>
-                  <div class="w-full bg-gray-900 h-3 border border-white">
-                    <div id="pBar" class="dq-bar-fill bg-yellow-500 h-full w-0"></div>
-                  </div>
-                </div>
-
-                <!-- K Gauge -->
-                <div>
-                  <div class="flex justify-between text-[11px] mb-1">
-                    <span class="text-emerald-400 font-bold">加里 (K): <span id="currentKVal">0</span> / <span id="targetKVal">18</span> kg</span>
-                    <span id="kStatusTag" class="text-gray-400">適量</span>
-                  </div>
-                  <div class="w-full bg-gray-900 h-3 border border-white">
-                    <div id="kBar" class="dq-bar-fill bg-emerald-500 h-full w-0"></div>
-                  </div>
-                </div>
-              </div>
-
-              <!-- Save / Export Action Buttons -->
-              <div class="mt-4 pt-3 border-t border-white/30 flex flex-wrap gap-2 justify-end">
-                <button onclick="saveCalculationToFirestore()" class="dq-btn bg-emerald-800 hover:bg-emerald-700 text-white px-4 py-2 border border-white text-xs font-bold">
-                  📜 ぼうけんの記録に保存
-                </button>
-                <button onclick="exportCurrentCalcCSV()" class="dq-btn bg-gray-800 hover:bg-gray-700 text-white px-4 py-2 border border-white text-xs">
-                  📥 CSVダウンロード
-                </button>
-              </div>
-            </div>
-
-          </div>
-
-        </div>
-      </div>
-    </section>
-
-    <!-- TAB 3: CALCULATION HISTORY ("ぼうけんの記録") -->
-    <section id="tab-history" class="hidden flex-col gap-4">
-      <div class="dq-window p-4 sm:p-6">
-        <div class="flex justify-between items-center border-b border-white/40 pb-3 mb-4">
-          <div>
-            <h2 class="text-xl font-bold text-yellow-300 flex items-center gap-2">
-              <span>📜</span> ぼうけんの記録（肥料計算履歴）
-            </h2>
-            <p class="text-xs text-gray-300">過去に保存した施肥計算プランを読み込み・再利用できます</p>
-          </div>
-          <button onclick="loadUserHistory()" class="dq-btn bg-gray-800 hover:bg-gray-700 px-3 py-1 border border-white text-xs">
-            🔄 更新
-          </button>
-        </div>
-
-        <div id="historyListContainer" class="space-y-3">
-          <div class="text-center py-8 text-gray-400 text-xs">
-            記録を読み込んでいます...
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <!-- TAB 4: GLOBAL LEADERBOARD ("世界ランキング / 勇者番付") -->
-    <section id="tab-ranking" class="hidden flex-col gap-4">
-      <div class="dq-window p-4 sm:p-6">
-        
-        <!-- Header Banner -->
-        <div class="flex flex-wrap justify-between items-center border-b border-white/40 pb-3 mb-4 gap-2">
-          <div>
-            <h2 class="text-xl font-bold text-yellow-300 flex items-center gap-2">
-              <span>🏆</span> 世界勇者番付（グローバルランキング）
-            </h2>
-            <p class="text-xs text-gray-300">全国・世界中の農家勇者たちの挑戦の記録！ リアルタイムスコア反映</p>
-          </div>
-          <div class="flex items-center gap-2 text-xs">
-            <span class="inline-flex items-center gap-1 bg-emerald-950 border border-emerald-500 text-emerald-400 px-2.5 py-1">
-              <span class="w-2 h-2 rounded-full bg-emerald-400 animate-ping"></span> リアルタイム同期中
-            </span>
-            <button onclick="saveAndRefreshLeaderboard(true)" class="dq-btn bg-yellow-600 hover:bg-yellow-500 text-black font-bold px-3 py-1.5 border border-white text-xs shadow-md">
-              ⚡ スコアを登録 / 更新
-            </button>
-          </div>
-        </div>
-
-        <!-- Player Custom Profile Card (My Score Entry) -->
-        <div id="myRankingCard" class="dq-window-gold p-4 mb-4">
-          <div class="flex flex-wrap items-center justify-between border-b border-yellow-500/40 pb-2 mb-3 gap-2">
-            <div class="flex items-center gap-2">
-              <span class="text-xl">🛡️</span>
-              <span class="font-bold text-yellow-300 text-sm">あなたの現在のぼうけんのしょ（ランキング用プロフ）</span>
-            </div>
-            <div class="text-xs text-yellow-400 font-bold">
-              想定世界順位: <span id="myEstimatedRankDisplay" class="text-white text-base">第 1 位</span>
-            </div>
-          </div>
-
-          <div class="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs mb-3">
-            <div>
-              <label class="block text-gray-400 mb-1">勇者の名前 (最大12文字)</label>
-              <input type="text" id="rankUserNameInput" maxlength="12" placeholder="勇者ローレライ" class="w-full bg-black border border-yellow-400/60 p-1.5 text-white font-bold">
-            </div>
-            <div>
-              <label class="block text-gray-400 mb-1">称号 (肩書き)</label>
-              <select id="rankUserTitleInput" class="w-full bg-black border border-yellow-400/60 p-1.5 text-yellow-300 font-bold">
-                <option value="👑 伝説の農家勇者">👑 伝説の農家勇者</option>
-                <option value="🌾 施肥マスター">🌾 施肥マスター</option>
-                <option value="⚔️ 魔物ハンター">⚔️ 魔物ハンター</option>
-                <option value="🚜 鉄腕トラクター">🚜 鉄腕トラクター</option>
-                <option value="🍇 フルーツキング">🍇 フルーツキング</option>
-                <option value="🌱 新米農家">🌱 新米農家</option>
-              </select>
-            </div>
-            <div>
-              <label class="block text-gray-400 mb-1">ひとことメッセージ (最大20文字)</label>
-              <input type="text" id="rankUserMsgInput" maxlength="20" placeholder="肥料計算はバッチリ！100階層目指すぞ！" class="w-full bg-black border border-yellow-400/60 p-1.5 text-emerald-300">
-            </div>
-          </div>
-
-          <!-- My Stats Overview -->
-          <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 bg-black/60 p-2 border border-yellow-500/30 text-center text-xs">
-            <div>
-              <span class="text-gray-400 block text-[10px]">到達最高階層</span>
-              <span id="myStatStage" class="text-yellow-300 font-bold text-sm">第 1 階層</span>
-            </div>
-            <div>
-              <span class="text-gray-400 block text-[10px]">レベル</span>
-              <span id="myStatLv" class="text-emerald-400 font-bold text-sm">Lv.1</span>
-            </div>
-            <div>
-              <span class="text-gray-400 block text-[10px]">累計魔物撃破</span>
-              <span id="myStatKills" class="text-cyan-400 font-bold text-sm">0 匹</span>
-            </div>
-            <div>
-              <span class="text-gray-400 block text-[10px]">所持ゴールド</span>
-              <span id="myStatGold" class="text-yellow-400 font-bold text-sm">0 G</span>
-            </div>
-          </div>
-        </div>
-
-        <!-- Ranking Sorting Category Tabs -->
-        <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
-          <div class="flex flex-wrap gap-1 text-xs">
-            <button onclick="setLeaderboardCategory('stage')" id="cat-stage" class="dq-btn px-3 py-1.5 border border-white bg-yellow-900 text-yellow-300 font-bold">
-              🏰 到達階層順
-            </button>
-            <button onclick="setLeaderboardCategory('level')" id="cat-level" class="dq-btn px-3 py-1.5 border border-white/40 bg-gray-900 text-gray-300">
-              ⚡ レベル順
-            </button>
-            <button onclick="setLeaderboardCategory('kills')" id="cat-kills" class="dq-btn px-3 py-1.5 border border-white/40 bg-gray-900 text-gray-300">
-              ⚔️ 討伐数順
-            </button>
-            <button onclick="setLeaderboardCategory('gold')" id="cat-gold" class="dq-btn px-3 py-1.5 border border-white/40 bg-gray-900 text-gray-300">
-              🪙 所持金順
-            </button>
-          </div>
-          <span class="text-[11px] text-gray-400" id="leaderboardTotalCount">表示件数: 0名</span>
-        </div>
-
-        <!-- Leaderboard Main Container -->
-        <div id="leaderboardList" class="space-y-3">
-          <div class="text-center py-8 text-gray-400 text-xs">
-            世界勇者番付のデータを取得しています...
-          </div>
-        </div>
-
-      </div>
-    </section>
-
-    <!-- TAB 5: DEPLOYMENT & USER GUIDE ("ぼうけんの手引き") -->
-    <section id="tab-guide" class="hidden flex-col gap-4">
-      <div class="dq-window p-4 sm:p-6 space-y-4 text-xs leading-relaxed">
-        <h2 class="text-xl font-bold text-yellow-300 border-b border-white/40 pb-2 flex items-center gap-2">
-          <span>📖</span> ぼうけんの手引き（Firebase Hosting デプロイガイド）
-        </h2>
-
-        <p class="text-gray-200">
-          この単一HTMLファイルアプリを自前のFirebase Hosting環境へデプロイし、Google Authやリアルタイム世界ランキングを本格稼働させる手順です。
+      <div class="p-6 space-y-4">
+        <p class="text-sm text-stone-600 leading-relaxed">
+          GitHub Pages等で独自に公開する場合は、Firebase Console（プロジェクト設定 &gt; マイアプリ）から取得した <code class="bg-stone-100 px-1.5 py-0.5 rounded text-agri-700 font-mono text-xs">firebaseConfig</code> オブジェクトを貼り付けて保存してください。
         </p>
-
-        <div class="p-3 bg-gray-900 border border-white/30 space-y-2">
-          <h3 class="font-bold text-yellow-400 text-sm">ステップ1: Firebaseコンソールの準備</h3>
-          <ol class="list-decimal list-inside space-y-1 text-gray-300">
-            <li><a href="https://console.firebase.google.com/" target="_blank" class="text-cyan-400 underline">Firebase Console</a> にアクセスし新規プロジェクトを作成。</li>
-            <li>「Authentication」を選択し、ログインプロバイダで「Google」を有効化。</li>
-            <li>「Firestore Database」を作成し、テストモードまたは本番モードで開始。</li>
-          </ol>
-        </div>
-
-        <div class="p-3 bg-gray-900 border border-white/30 space-y-2">
-          <h3 class="font-bold text-yellow-400 text-sm">ステップ2: Firestore セキュリティルール設定</h3>
-          <p class="text-gray-300">Firestoreの「ルール」タブに以下を設定して公開してください：</p>
-          <pre class="bg-black p-2 text-emerald-400 border border-white/20 font-mono text-[10px] overflow-x-auto">
-rules_version = '2';
-service cloud.firestore {
-  match /databases/{database}/documents {
-    match /artifacts/{appId}/public/data/{document=**} {
-      allow read, write: if true;
-    }
-    match /artifacts/{appId}/users/{userId}/{document=**} {
-      allow read, write: if request.auth != null && request.auth.uid == userId;
-    }
-  }
-}
-          </pre>
-        </div>
-
-        <div class="p-3 bg-gray-900 border border-white/30 space-y-2">
-          <h3 class="font-bold text-yellow-400 text-sm">ステップ3: ローカル＆GitHubからのデプロイコマンド</h3>
-          <pre class="bg-black p-2 text-yellow-300 border border-white/20 font-mono text-[10px]">
-# Firebase CLIのインストール
-npm install -g firebase-tools
-
-# ログインと初期化
-firebase login
-firebase init hosting
-
-# ビルドフォルダに index.html を配置しデプロイ
-firebase deploy --only hosting
-          </pre>
-        </div>
-
-      </div>
-    </section>
-
-  </main>
-
-  <!-- Global Footer -->
-  <footer class="w-full max-w-5xl mt-8 text-center text-xs text-gray-500 py-4 border-t border-gray-800">
-    <p>© 2026 ドラゴンクエスト風 農業マスター - 肥料計算＆農家の大冒険RPG</p>
-  </footer>
-
-  <!-- Firebase v11.6.1 Standard CDN Import Modules -->
-  <script type="module">
-    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
-    import { getAuth, signInAnonymously, signInWithCustomToken, signInWithPopup, GoogleAuthProvider, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
-    import { getFirestore, doc, setDoc, getDoc, collection, addDoc, getDocs, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
-
-    // Global Environment Firebase Configuration Injection Safety
-    const appId = typeof __app_id !== 'undefined' ? __app_id : 'dq-farmer-rpg-default';
-    const firebaseConfig = typeof __firebase_config !== 'undefined' 
-      ? JSON.parse(__firebase_config)
-      : {
-          apiKey: "AIzaSyDEx3p20ZeI9k9zAX3tSKLUfrjWK4pvYJ8",
+        <div>
+          <label class="block text-xs font-bold text-stone-700 mb-1.5">firebaseConfig (JSON または JSオブジェクト形式)</label>
+          <textarea id="firebase-config-input" rows="8" class="w-full font-mono text-xs bg-stone-50 border border-stone-300 rounded-xl p-3 focus:ring-2 focus:ring-agri-500 focus:border-agri-500 outline-none" placeholder='{
+  apiKey: "AIzaSyDEx3p20ZeI9k9zAX3tSKLUfrjWK4pvYJ8",
   authDomain: "asobiyou-de044.firebaseapp.com",
   projectId: "asobiyou-de044",
   storageBucket: "asobiyou-de044.firebasestorage.app",
   messagingSenderId: "137178845228",
   appId: "1:137178845228:web:977a1aa81f099ab466c189"
-        };
-
-    // Firebase Core Initialization
-    const app = initializeApp(firebaseConfig);
-    const auth = getAuth(app);
-    const db = getFirestore(app);
-
-    // Make references available to window for legacy inline handlers safely
-    window.appId = appId;
-    window.auth = auth;
-    window.db = db;
-    window.doc = doc;
-    window.setDoc = setDoc;
-    window.getDoc = getDoc;
-    window.collection = collection;
-    window.addDoc = addDoc;
-    window.getDocs = getDocs;
-    window.onSnapshot = onSnapshot;
-
-    // Authentication Setup & Handler
-    window.currentUser = null;
-
-    async function initAuth() {
-      try {
-        if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
-          await signInWithCustomToken(auth, __initial_auth_token);
-        } else {
-          await signInAnonymously(auth);
-        }
-      } catch (e) {
-        console.warn("Auth initialization fallback to anonymous", e);
-      }
-    }
-
-    onAuthStateChanged(auth, (user) => {
-      window.currentUser = user;
-      if (user) {
-        document.getElementById('authGate').classList.add('hidden');
-        document.getElementById('mainApp').classList.remove('hidden');
-        document.getElementById('mainApp').classList.add('flex');
-        
-        const displayName = user.displayName || (user.isAnonymous ? 'ゲスト勇者' : '農家勇者');
-        document.getElementById('userName').innerText = displayName;
-        document.getElementById('userAvatar').innerText = displayName.charAt(0);
-        document.getElementById('authBtn').innerText = 'ログアウト';
-
-        const nameInput = document.getElementById('rankUserNameInput');
-        if (nameInput && !nameInput.value) {
-          nameInput.value = displayName;
-        }
-
-        // Load Initial User Data from Storage & World Leaderboard
-        loadUserHistory();
-        setupLeaderboardRealtimeListener();
-      } else {
-        document.getElementById('authGate').classList.remove('hidden');
-        document.getElementById('mainApp').classList.add('hidden');
-        document.getElementById('authBtn').innerText = 'ログイン';
-      }
-    });
-
-    window.loginWithGoogle = async function() {
-      playSfx('select');
-      try {
-        const provider = new GoogleAuthProvider();
-        await signInWithPopup(auth, provider);
-      } catch (err) {
-        console.error("Google Auth failed", err);
-        alertDQ("ログインエラー: ポップアップがブロックされた可能性があります。ゲストで開始してください。");
-      }
-    };
-
-    window.loginGuest = async function() {
-      playSfx('select');
-      if (!auth.currentUser) {
-        await signInAnonymously(auth);
-      } else {
-        document.getElementById('authGate').classList.add('hidden');
-        document.getElementById('mainApp').classList.remove('hidden');
-        document.getElementById('mainApp').classList.add('flex');
-      }
-    };
-
-    window.handleAuthAction = async function() {
-      playSfx('select');
-      if (auth.currentUser && !auth.currentUser.isAnonymous) {
-        await signOut(auth);
-      } else {
-        window.loginWithGoogle();
-      }
-    };
-
-    initAuth();
-  </script>
-
-  <!-- Application Logic & Sound Synthesizer Script -->
-  <script>
-    /* ------------------------------------------------------------------
-       1. WEB AUDIO API - 8-BIT RETRO SOUND EFFECT SYNTHESIZER (DQ STYLE)
-       ------------------------------------------------------------------ */
-    let audioCtx = null;
-    let soundEnabled = false;
-
-    function enableAudio() {
-      if (!audioCtx) {
-        audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-      }
-      if (audioCtx.state === 'suspended') {
-        audioCtx.resume();
-      }
-      soundEnabled = true;
-      document.getElementById('audioStartOverlay').classList.add('hidden');
-      playSfx('select');
-    }
-
-    function playSfx(type) {
-      if (!audioCtx || !soundEnabled) return;
-      try {
-        const now = audioCtx.currentTime;
-        const osc = audioCtx.createOscillator();
-        const gain = audioCtx.createGain();
-        osc.connect(gain);
-        gain.connect(audioCtx.destination);
-
-        if (type === 'select') {
-          osc.type = 'square';
-          osc.frequency.setValueAtTime(880, now);
-          osc.frequency.exponentialRampToValueAtTime(440, now + 0.08);
-          gain.gain.setValueAtTime(0.15, now);
-          gain.gain.linearRampToValueAtTime(0.01, now + 0.08);
-          osc.start(now);
-          osc.stop(now + 0.08);
-        } 
-        else if (type === 'hit') {
-          osc.type = 'sawtooth';
-          osc.frequency.setValueAtTime(220, now);
-          osc.frequency.exponentialRampToValueAtTime(60, now + 0.12);
-          gain.gain.setValueAtTime(0.25, now);
-          gain.gain.linearRampToValueAtTime(0.01, now + 0.12);
-          osc.start(now);
-          osc.stop(now + 0.12);
-        }
-        else if (type === 'heroHit') {
-          osc.type = 'sawtooth';
-          osc.frequency.setValueAtTime(140, now);
-          osc.frequency.exponentialRampToValueAtTime(40, now + 0.2);
-          gain.gain.setValueAtTime(0.3, now);
-          gain.gain.linearRampToValueAtTime(0.01, now + 0.2);
-          osc.start(now);
-          osc.stop(now + 0.2);
-        }
-        else if (type === 'heal') {
-          const notes = [440, 554.37, 659.25, 880];
-          notes.forEach((freq, idx) => {
-            const o = audioCtx.createOscillator();
-            const g = audioCtx.createGain();
-            o.type = 'sine';
-            o.frequency.setValueAtTime(freq, now + (idx * 0.06));
-            g.gain.setValueAtTime(0.2, now + (idx * 0.06));
-            g.gain.linearRampToValueAtTime(0.01, now + (idx * 0.06) + 0.1);
-            o.connect(g);
-            g.connect(audioCtx.destination);
-            o.start(now + (idx * 0.06));
-            o.stop(now + (idx * 0.06) + 0.1);
-          });
-        }
-        else if (type === 'critical') {
-          const notes = [523.25, 659.25, 783.99, 1046.50];
-          notes.forEach((freq, idx) => {
-            const o = audioCtx.createOscillator();
-            const g = audioCtx.createGain();
-            o.type = 'square';
-            o.frequency.setValueAtTime(freq, now + (idx * 0.04));
-            g.gain.setValueAtTime(0.2, now + (idx * 0.04));
-            g.gain.linearRampToValueAtTime(0.01, now + (idx * 0.04) + 0.08);
-            o.connect(g);
-            g.connect(audioCtx.destination);
-            o.start(now + (idx * 0.04));
-            o.stop(now + (idx * 0.04) + 0.08);
-          });
-          flashScreen();
-        }
-        else if (type === 'fanfare') {
-          const notes = [523.25, 523.25, 523.25, 659.25, 783.99, 1046.50];
-          const durations = [0.1, 0.1, 0.1, 0.2, 0.2, 0.5];
-          let timeOffset = 0;
-          notes.forEach((freq, idx) => {
-            const o = audioCtx.createOscillator();
-            const g = audioCtx.createGain();
-            o.type = 'square';
-            o.frequency.setValueAtTime(freq, now + timeOffset);
-            g.gain.setValueAtTime(0.2, now + timeOffset);
-            g.gain.linearRampToValueAtTime(0.01, now + timeOffset + durations[idx]);
-            o.connect(g);
-            g.connect(audioCtx.destination);
-            o.start(now + timeOffset);
-            o.stop(now + timeOffset + durations[idx]);
-            timeOffset += durations[idx] + 0.03;
-          });
-          flashScreen();
-        }
-        else if (type === 'kokusen') {
-          const osc1 = audioCtx.createOscillator();
-          const g1 = audioCtx.createGain();
-          osc1.type = 'sawtooth';
-          osc1.frequency.setValueAtTime(110, now);
-          osc1.frequency.exponentialRampToValueAtTime(25, now + 0.35);
-          g1.gain.setValueAtTime(0.4, now);
-          g1.gain.linearRampToValueAtTime(0.01, now + 0.35);
-          osc1.connect(g1);
-          g1.connect(audioCtx.destination);
-          osc1.start(now);
-          osc1.stop(now + 0.35);
-
-          const arcOsc = audioCtx.createOscillator();
-          const arcGain = audioCtx.createGain();
-          arcOsc.type = 'square';
-          arcOsc.frequency.setValueAtTime(1200, now + 0.05);
-          arcOsc.frequency.exponentialRampToValueAtTime(80, now + 0.3);
-          arcGain.gain.setValueAtTime(0.3, now + 0.05);
-          arcGain.gain.linearRampToValueAtTime(0.01, now + 0.3);
-          arcOsc.connect(arcGain);
-          arcGain.connect(audioCtx.destination);
-          arcOsc.start(now + 0.05);
-          arcOsc.stop(now + 0.3);
-
-          triggerKokusenFlash();
-        }
-        else if (type === 'defeat') {
-          osc.type = 'sawtooth';
-          osc.frequency.setValueAtTime(300, now);
-          osc.frequency.linearRampToValueAtTime(80, now + 0.6);
-          gain.gain.setValueAtTime(0.3, now);
-          gain.gain.linearRampToValueAtTime(0.01, now + 0.6);
-          osc.start(now);
-          osc.stop(now + 0.6);
-        }
-      } catch (e) {
-        console.warn("Audio play error", e);
-      }
-    }
-
-    function flashScreen() {
-      const overlay = document.getElementById('flashOverlay');
-      overlay.classList.add('flash-active');
-      setTimeout(() => overlay.classList.remove('flash-active'), 250);
-    }
-
-    function triggerKokusenFlash() {
-      const overlay = document.getElementById('flashOverlay');
-      overlay.classList.add('kokusen-active');
-      setTimeout(() => overlay.classList.remove('kokusen-active'), 400);
-    }
-
-    function triggerHeroShake() {
-      const bWin = document.getElementById('battleWindow');
-      if (bWin) {
-        bWin.classList.add('shake-screen');
-        setTimeout(() => bWin.classList.remove('shake-screen'), 350);
-      }
-    }
-
-    function alertDQ(msg) {
-      playSfx('select');
-      const battleLog = document.getElementById('battleLog');
-      if (battleLog) {
-        battleLog.innerHTML = `<span class="text-yellow-300">【おしらせ】</span> ${msg}`;
-      } else {
-        console.log(msg);
-      }
-    }
-
-    /* ------------------------------------------------------------------
-       2. TAB NAVIGATION SYSTEM
-       ------------------------------------------------------------------ */
-    function switchTab(tabId) {
-      playSfx('select');
-      ['rpg', 'calc', 'history', 'ranking', 'guide'].forEach(id => {
-        const el = document.getElementById(`tab-${id}`);
-        const nav = document.getElementById(`nav-${id}`);
-        if (id === tabId) {
-          el.classList.remove('hidden');
-          el.classList.add('flex');
-          if (nav) nav.classList.add('active', 'border-yellow-400');
-        } else {
-          el.classList.add('hidden');
-          el.classList.remove('flex');
-          if (nav) nav.classList.remove('active', 'border-yellow-400');
-        }
-      });
-
-      if (tabId === 'ranking') {
-        renderLeaderboardUI();
-      }
-    }
-
-    /* ------------------------------------------------------------------
-       3. DRAGON QUEST TURN-BASED RPG GAME LOGIC
-       ------------------------------------------------------------------ */
-    const RPG_STATE = {
-      level: 1,
-      exp: 0,
-      nextExp: 100,
-      gold: 0,
-      stage: 1,
-      maxStage: 1,
-      kills: 0,
-      curHp: 100,
-      maxHp: 100,
-      curMp: 30,
-      maxMp: 30,
-      tapDamage: 18,
-      def: 6,
-      autoDps: 0,
-      baikiltTurns: 0,
-      zoneTurns: 0,
-      isTurnProcessing: false,
-      isDefending: false,
-      helpers: {
-        fairy: { count: 0, baseCost: 50, dps: 10 },
-        tractor: { count: 0, baseCost: 300, dps: 80 },
-        drone: { count: 0, baseCost: 2000, dps: 400 },
-        rocket: { count: 0, baseCost: 15000, dps: 2500 }
-      }
-    };
-
-    const MONSTERS = [
-      { name: "スライムキャベツ", baseHp: 140, atk: 14, def: 3, gold: 20, exp: 25, color: "#4ade80", shape: "slime", skill: "葉っぱカッター" },
-      { name: "ドラゴントマト", baseHp: 380, atk: 32, def: 8, gold: 65, exp: 75, color: "#f87171", shape: "dragon", skill: "激辛ブレス" },
-      { name: "マドゴーレム土", baseHp: 900, atk: 60, def: 22, gold: 200, exp: 220, color: "#a16207", shape: "golem", skill: "岩石落とし" },
-      { name: "キラーウリモー", baseHp: 2000, atk: 120, def: 40, gold: 500, exp: 550, color: "#2dd4bf", shape: "golem", skill: "突進突き" },
-      { name: "はぐれナスビ", baseHp: 500, atk: 90, def: 180, gold: 3500, exp: 4500, color: "#a855f7", shape: "slime", metal: true, skill: "マダンテの幼生" },
-      { name: "👑 キングカボチャ魔王", baseHp: 6500, atk: 240, def: 75, gold: 12000, exp: 15000, color: "#f97316", shape: "boss", isBoss: true, skill: "カボチャ大爆発" }
-    ];
-
-    let currentMonster = null;
-
-    function initMonster() {
-      const isBossStage = RPG_STATE.stage % 10 === 0;
-      let template = null;
-
-      if (isBossStage) {
-        template = MONSTERS.find(m => m.isBoss);
-      } else {
-        const normalMonsters = MONSTERS.filter(m => !m.isBoss);
-        const idx = Math.min(Math.floor((RPG_STATE.stage - 1) / 2) % normalMonsters.length, normalMonsters.length - 1);
-        template = normalMonsters[Math.random() < 0.2 ? Math.floor(Math.random() * normalMonsters.length) : idx];
-      }
-
-      const hpScale = Math.pow(1.35, RPG_STATE.stage - 1);
-      const atkScale = Math.pow(1.2, RPG_STATE.stage - 1);
-      const defScale = Math.pow(1.15, RPG_STATE.stage - 1);
-
-      const hp = Math.floor(template.baseHp * hpScale);
-
-      currentMonster = {
-        name: template.name,
-        curHp: hp,
-        maxHp: hp,
-        atk: Math.floor(template.atk * atkScale),
-        def: Math.floor(template.def * defScale),
-        gold: Math.floor(template.gold * hpScale),
-        exp: Math.floor(template.exp * hpScale),
-        color: template.color,
-        shape: template.shape,
-        metal: template.metal || false,
-        isBoss: template.isBoss || false,
-        skill: template.skill
-      };
-
-      RPG_STATE.isTurnProcessing = false;
-      RPG_STATE.isDefending = false;
-      updateMonsterUI();
-      updateHeroStatsUI();
-      drawMonsterCanvas();
-      updateTurnIndicator("⚔️ 勇者のターン");
-    }
-
-    function updateMonsterUI() {
-      document.getElementById('rpgStageDisplay').innerText = RPG_STATE.stage;
-      document.getElementById('stageNameDisplay').innerText = getStageName(RPG_STATE.stage);
-      document.getElementById('monsterName').innerText = currentMonster.name;
-      document.getElementById('monsterCurHp').innerText = currentMonster.curHp;
-      document.getElementById('monsterMaxHp').innerText = currentMonster.maxHp;
-      document.getElementById('monsterAtk').innerText = currentMonster.atk;
-      document.getElementById('monsterDef').innerText = currentMonster.def;
-
-      const pct = Math.max(0, Math.min(100, (currentMonster.curHp / currentMonster.maxHp) * 100));
-      document.getElementById('monsterHpBar').style.width = `${pct}%`;
-    }
-
-    function getStageName(stage) {
-      if (stage <= 5) return "始まりの農道";
-      if (stage <= 10) return "試練のビニールハウス";
-      if (stage <= 25) return "深緑の果樹園ダンジョン";
-      if (stage <= 50) return "荒野の巨大農地";
-      return "魔王ダイコンの最終決戦場";
-    }
-
-    function updateTurnIndicator(text, isEnemy = false) {
-      const ind = document.getElementById('turnIndicator');
-      if (ind) {
-        ind.innerText = text;
-        if (isEnemy) {
-          ind.className = "px-2 py-0.5 bg-red-950 border border-red-500 text-red-400 font-bold text-xs animate-pulse";
-        } else {
-          ind.className = "px-2 py-0.5 bg-yellow-950 border border-yellow-400 text-yellow-300 font-bold text-xs";
-        }
-      }
-
-      const buttons = document.querySelectorAll('#tab-rpg button:not(#authBtn)');
-      buttons.forEach(btn => {
-        btn.disabled = isEnemy || RPG_STATE.isTurnProcessing;
-      });
-    }
-
-    function drawMonsterCanvas(shake = false) {
-      const canvas = document.getElementById('monsterCanvas');
-      if (!canvas) return;
-      const ctx = canvas.getContext('2d');
-      ctx.clearRect(0, 0, canvas.width, canvas.height);
-
-      ctx.save();
-      if (shake) {
-        ctx.translate((Math.random() - 0.5) * 14, (Math.random() - 0.5) * 14);
-      }
-
-      const color = currentMonster.color;
-
-      if (currentMonster.shape === 'slime') {
-        ctx.fillStyle = color;
-        ctx.beginPath();
-        ctx.moveTo(100, 35);
-        ctx.bezierCurveTo(150, 35, 180, 85, 170, 145);
-        ctx.bezierCurveTo(160, 170, 40, 170, 30, 145);
-        ctx.bezierCurveTo(20, 85, 50, 35, 100, 35);
-        ctx.fill();
-        ctx.strokeStyle = '#ffffff';
-        ctx.lineWidth = 4;
-        ctx.stroke();
-
-        ctx.fillStyle = '#ffffff';
-        ctx.fillRect(72, 75, 14, 20);
-        ctx.fillRect(114, 75, 14, 20);
-        ctx.fillStyle = '#000000';
-        ctx.fillRect(78, 82, 7, 10);
-        ctx.fillRect(120, 82, 7, 10);
-
-        ctx.strokeStyle = '#000';
-        ctx.lineWidth = 3;
-        ctx.beginPath();
-        ctx.arc(100, 115, 16, 0, Math.PI);
-        ctx.stroke();
-      } 
-      else if (currentMonster.shape === 'dragon') {
-        ctx.fillStyle = color;
-        ctx.fillRect(45, 55, 110, 100);
-        ctx.strokeStyle = '#fff';
-        ctx.lineWidth = 4;
-        ctx.strokeRect(45, 55, 110, 100);
-
-        ctx.fillStyle = '#fbbf24';
-        ctx.beginPath();
-        ctx.moveTo(25, 75); ctx.lineTo(45, 55); ctx.lineTo(45, 95);
-        ctx.moveTo(175, 75); ctx.lineTo(155, 55); ctx.lineTo(155, 95);
-        ctx.fill();
-
-        ctx.fillStyle = '#fff';
-        ctx.fillRect(62, 80, 20, 14);
-        ctx.fillRect(118, 80, 20, 14);
-        ctx.fillStyle = '#000';
-        ctx.fillRect(72, 83, 8, 8);
-        ctx.fillRect(120, 83, 8, 8);
-      }
-      else {
-        ctx.fillStyle = color;
-        ctx.fillRect(35, 35, 130, 125);
-        ctx.strokeStyle = '#ffffff';
-        ctx.lineWidth = 5;
-        ctx.strokeRect(35, 35, 130, 125);
-
-        ctx.fillStyle = '#facc15';
-        ctx.fillRect(70, 18, 60, 18);
-
-        ctx.fillStyle = '#ef4444';
-        ctx.fillRect(55, 70, 26, 26);
-        ctx.fillRect(115, 70, 26, 26);
-      }
-
-      ctx.restore();
-    }
-
-    function executePlayerAttack() {
-      if (RPG_STATE.isTurnProcessing || !currentMonster) return;
-      RPG_STATE.isTurnProcessing = true;
-      RPG_STATE.isDefending = false;
-
-      let rawDamage = RPG_STATE.tapDamage;
-      if (RPG_STATE.baikiltTurns > 0) rawDamage *= 3;
-
-      const inZone = RPG_STATE.zoneTurns > 0;
-      const kokusenChance = inZone ? 0.65 : 0.08;
-      const isKokusen = Math.random() < kokusenChance;
-      const isCrit = !isKokusen && Math.random() < 0.15;
-
-      let finalDamage = Math.max(1, rawDamage - currentMonster.def);
-
-      if (isKokusen) {
-        finalDamage = Math.floor(rawDamage * 12);
-        RPG_STATE.zoneTurns = 3;
-        updateZoneUI();
-        playSfx('kokusen');
-        showFloatingDamage('monsterCanvas', finalDamage, true, true);
-        logBattle(`<span class="text-red-500 font-bold animate-pulse">⚡【黒閃命中！】空間が歪む！ ゾーン突入（3ターン維持）！</span> <span class="text-yellow-300 font-bold">${finalDamage}</span> の極大ダメージ！`);
-      } else if (isCrit) {
-        finalDamage = Math.floor(rawDamage * 3.5);
-        playSfx('critical');
-        showFloatingDamage('monsterCanvas', finalDamage, true, false);
-        logBattle(`<span class="text-yellow-300 font-bold">かいしんのいちげき！</span> モンスターの守備を破り <span class="text-yellow-300">${finalDamage}</span> のダメージ！`);
-      } else {
-        playSfx('hit');
-        showFloatingDamage('monsterCanvas', finalDamage, false, false);
-        logBattle(`勇者のこうげき！ <span class="text-yellow-300">${currentMonster.name}</span> に <span class="text-white">${finalDamage}</span> のダメージ！`);
-      }
-
-      if (currentMonster.metal && !isCrit && !isKokusen) {
-        finalDamage = 1;
-      }
-
-      applyHelperTurnDamage();
-      currentMonster.curHp = Math.max(0, currentMonster.curHp - finalDamage);
-      drawMonsterCanvas(true);
-      updateMonsterUI();
-
-      if (currentMonster.curHp <= 0) {
-        onMonsterDefeated();
-      } else {
-        scheduleEnemyTurn();
-      }
-    }
-
-    function executePlayerDefend() {
-      if (RPG_STATE.isTurnProcessing) return;
-      RPG_STATE.isTurnProcessing = true;
-      RPG_STATE.isDefending = true;
-
-      playSfx('select');
-      logBattle(`勇者は <span class="text-cyan-300 font-bold">身がまええた！</span> 次の魔物の攻撃ダメージを半減！`);
-      applyHelperTurnDamage();
-
-      if (currentMonster.curHp <= 0) {
-        onMonsterDefeated();
-      } else {
-        scheduleEnemyTurn();
-      }
-    }
-
-    function executePlayerHeal() {
-      if (RPG_STATE.isTurnProcessing) return;
-      if (RPG_STATE.curMp < 3) return alertDQ("MPが たりない！");
-      
-      RPG_STATE.isTurnProcessing = true;
-      RPG_STATE.isDefending = false;
-      RPG_STATE.curMp -= 3;
-
-      const healAmt = Math.floor(RPG_STATE.maxHp * 0.45) + 20;
-      RPG_STATE.curHp = Math.min(RPG_STATE.maxHp, RPG_STATE.curHp + healAmt);
-
-      playSfx('heal');
-      updateHeroStatsUI();
-      logBattle(`勇者は <span class="text-emerald-300 font-bold">薬草で傷を癒やした！</span> HPが <span class="text-emerald-400 font-bold">${healAmt}</span> 回復！`);
-
-      applyHelperTurnDamage();
-      if (currentMonster.curHp <= 0) {
-        onMonsterDefeated();
-      } else {
-        scheduleEnemyTurn();
-      }
-    }
-
-    function applyHelperTurnDamage() {
-      if (RPG_STATE.autoDps > 0 && currentMonster && currentMonster.curHp > 0) {
-        currentMonster.curHp = Math.max(0, currentMonster.curHp - RPG_STATE.autoDps);
-        logBattle(` 仲間たちの追撃！ <span class="text-emerald-300">${RPG_STATE.autoDps}</span> の追加ダメージ！`);
-      }
-    }
-
-    function scheduleEnemyTurn() {
-      updateTurnIndicator("👾 魔物のターン！", true);
-      setTimeout(() => {
-        executeEnemyTurn();
-      }, 700);
-    }
-
-    function executeEnemyTurn() {
-      if (!currentMonster || currentMonster.curHp <= 0) return;
-
-      if (RPG_STATE.baikiltTurns > 0) RPG_STATE.baikiltTurns--;
-      if (RPG_STATE.zoneTurns > 0) {
-        RPG_STATE.zoneTurns--;
-        updateZoneUI();
-      }
-
-      const isSkill = Math.random() < 0.3;
-      const isCrit = !isSkill && Math.random() < 0.15;
-
-      let rawAtk = currentMonster.atk;
-      let actionName = "こうげき";
-
-      if (isSkill) {
-        rawAtk = Math.floor(rawAtk * 1.6);
-        actionName = `特技【${currentMonster.skill}】`;
-      } else if (isCrit) {
-        rawAtk = Math.floor(rawAtk * 2.2);
-        actionName = "痛恨の一撃";
-      }
-
-      let dmg = Math.max(2, rawAtk - RPG_STATE.def);
-
-      if (RPG_STATE.isDefending) {
-        dmg = Math.max(1, Math.floor(dmg / 2));
-      }
-
-      RPG_STATE.curHp = Math.max(0, RPG_STATE.curHp - dmg);
-      updateHeroStatsUI();
-      triggerHeroShake();
-      playSfx('heroHit');
-
-      if (isCrit) {
-        logBattle(`<span class="text-red-400 font-bold">💥 モンスターの痛恨の一撃！</span> 勇者は <span class="text-red-500 font-bold">${dmg}</span> の大ダメージを受けた！`);
-      } else if (isSkill) {
-        logBattle(`<span class="text-orange-400 font-bold">🔥 ${currentMonster.name} の ${actionName}！</span> 勇者は <span class="text-red-400">${dmg}</span> のダメージを受けた！`);
-      } else {
-        logBattle(`${currentMonster.name} のこうげき！ 勇者は <span class="text-red-400">${dmg}</span> のダメージを受けた！`);
-      }
-
-      if (RPG_STATE.curHp <= 0) {
-        setTimeout(() => onHeroDefeated(), 500);
-      } else {
-        RPG_STATE.isTurnProcessing = false;
-        RPG_STATE.isDefending = false;
-        updateTurnIndicator("⚔️ 勇者のターン");
-      }
-    }
-
-    function onHeroDefeated() {
-      playSfx('defeat');
-
-      logBattle(`<span class="text-red-500 font-bold animate-pulse">💀 勇者は たおれてしまった...</span> 不思議な加護によりゴールドは維持された！`);
-
-      RPG_STATE.curHp = RPG_STATE.maxHp;
-      RPG_STATE.curMp = RPG_STATE.maxMp;
-      RPG_STATE.stage = Math.max(1, RPG_STATE.stage - 1);
-
-      setTimeout(() => {
-        alertDQ("教会で生き返った！ 再び冒険へ出発します！");
-        initMonster();
-      }, 1500);
-    }
-
-    function useSkill(skillKey) {
-      if (RPG_STATE.isTurnProcessing) return;
-
-      if (skillKey === 'baikilt') {
-        if (RPG_STATE.curMp < 3) return alertDQ("MPが たりない！");
-        RPG_STATE.curMp -= 3;
-        RPG_STATE.baikiltTurns = 3;
-        RPG_STATE.isTurnProcessing = true;
-        playSfx('select');
-        logBattle(`じゅもん <span class="text-yellow-300 font-bold">バイキルト</span> をとなえた！ 3ターン間 攻撃力が3倍！`);
-        applyHelperTurnDamage();
-        scheduleEnemyTurn();
-      }
-      else if (skillKey === 'melazoma') {
-        if (RPG_STATE.curMp < 5) return alertDQ("MPが たりない！");
-        RPG_STATE.curMp -= 5;
-        RPG_STATE.isTurnProcessing = true;
-        playSfx('critical');
-        const dmg = Math.floor(RPG_STATE.tapDamage * 15);
-        currentMonster.curHp = Math.max(0, currentMonster.curHp - dmg);
-        drawMonsterCanvas(true);
-        updateMonsterUI();
-        logBattle(`じゅもん <span class="text-red-400 font-bold">メラゾーマ</span>！ 巨大な火の玉が襲いかかる！ <span class="text-yellow-300 font-bold">${dmg}</span> の大ダメージ！`);
-        applyHelperTurnDamage();
-        if (currentMonster.curHp <= 0) onMonsterDefeated(); else scheduleEnemyTurn();
-      }
-      else if (skillKey === 'parpunte') {
-        if (RPG_STATE.curMp < 4) return alertDQ("MPが たりない！");
-        RPG_STATE.curMp -= 4;
-        RPG_STATE.isTurnProcessing = true;
-        playSfx('select');
-        const rand = Math.random();
-        if (rand < 0.35) {
-          const goldBonus = RPG_STATE.level * 600;
-          RPG_STATE.gold += goldBonus;
-          logBattle(`パルプンテ！ <span class="text-yellow-400 font-bold">なんと ${goldBonus} G を手に入れた！</span>`);
-        } else if (rand < 0.7) {
-          currentMonster.curHp = 0;
-          updateMonsterUI();
-          logBattle(`パルプンテ！ <span class="text-purple-400 font-bold">恐ろしい呪文が魔物を打ち砕いた！ (即死)</span>`);
-        } else {
-          RPG_STATE.curMp = RPG_STATE.maxMp;
-          logBattle(`パルプンテ！ <span class="text-emerald-400 font-bold">不思議な光が包み込み MPが全回復した！</span>`);
-        }
-        applyHelperTurnDamage();
-        if (currentMonster.curHp <= 0) onMonsterDefeated(); else scheduleEnemyTurn();
-      }
-      else if (skillKey === 'madante') {
-        if (RPG_STATE.curMp < 15) return alertDQ("MPが たりない！ (必要:15)");
-        RPG_STATE.curMp -= 15;
-        RPG_STATE.isTurnProcessing = true;
-        playSfx('critical');
-        flashScreen();
-        const dmg = Math.floor(RPG_STATE.tapDamage * 45);
-        currentMonster.curHp = Math.max(0, currentMonster.curHp - dmg);
-        drawMonsterCanvas(true);
-        updateMonsterUI();
-        logBattle(`究極じゅもん <span class="text-pink-400 font-bold">マダンテ</span>！！ 全魔力を放ち <span class="text-yellow-300 font-bold">${dmg}</span> の究極爆発ダメージ！`);
-        applyHelperTurnDamage();
-        if (currentMonster.curHp <= 0) onMonsterDefeated(); else scheduleEnemyTurn();
-      }
-      else if (skillKey === 'avadakedavra') {
-        if (RPG_STATE.curMp < 8) return alertDQ("MPが たりない！");
-        RPG_STATE.curMp -= 8;
-        RPG_STATE.isTurnProcessing = true;
-        playSfx('critical');
-        flashScreen();
-        if (Math.random() < 0.8) {
-          currentMonster.curHp = 0;
-          updateMonsterUI();
-          logBattle(`禁術 <span class="text-emerald-400 font-bold">アバダケダブラ</span>！！ 命を奪う緑の閃光線が直撃！（即死）`);
-        } else {
-          const backfireDmg = Math.floor(currentMonster.maxHp * 0.2);
-          currentMonster.curHp = Math.max(1, currentMonster.curHp - backfireDmg);
-          updateMonsterUI();
-          logBattle(`禁術 <span class="text-emerald-400 font-bold">アバダケダブラ</span>！ わずかに擦れ <span class="text-yellow-300">${backfireDmg}</span> のダメージ！`);
-        }
-        applyHelperTurnDamage();
-        if (currentMonster.curHp <= 0) onMonsterDefeated(); else scheduleEnemyTurn();
-      }
-      else if (skillKey === 'kokusen') {
-        if (RPG_STATE.curMp < 4) return alertDQ("MPが たりない！");
-        RPG_STATE.curMp -= 4;
-        RPG_STATE.isTurnProcessing = true;
-        RPG_STATE.zoneTurns = 3;
-        updateZoneUI();
-        playSfx('kokusen');
-        const dmg = Math.floor(RPG_STATE.tapDamage * 20);
-        currentMonster.curHp = Math.max(0, currentMonster.curHp - dmg);
-        drawMonsterCanvas(true);
-        updateMonsterUI();
-        logBattle(`<span class="text-red-500 font-bold animate-pulse">⚡【黒閃】空間の歪みが臨界点突破！ 3ターンゾーン突入！</span> <span class="text-yellow-300 font-bold">${dmg}</span> の極大打撃！`);
-        applyHelperTurnDamage();
-        if (currentMonster.curHp <= 0) onMonsterDefeated(); else scheduleEnemyTurn();
-      }
-      else if (skillKey === 'keiteiken') {
-        if (RPG_STATE.curMp < 3) return alertDQ("MPが たりない！");
-        RPG_STATE.curMp -= 3;
-        RPG_STATE.isTurnProcessing = true;
-        playSfx('hit');
-        const hit1 = Math.floor(RPG_STATE.tapDamage * 6);
-        currentMonster.curHp = Math.max(0, currentMonster.curHp - hit1);
-        updateMonsterUI();
-        drawMonsterCanvas(true);
-        logBattle(`体術 <span class="text-orange-400 font-bold">逕庭拳</span>！ 第1打 <span class="text-yellow-300">${hit1}</span> ダメージ！`);
-        
-        setTimeout(() => {
-          if (currentMonster && currentMonster.curHp > 0) {
-            playSfx('critical');
-            const hit2 = Math.floor(RPG_STATE.tapDamage * 14);
-            currentMonster.curHp = Math.max(0, currentMonster.curHp - hit2);
-            updateMonsterUI();
-            drawMonsterCanvas(true);
-            logBattle(`👊 <span class="text-orange-500 font-bold">逕庭拳の遅れてきた呪力打撃！</span> 追撃 <span class="text-yellow-300 font-bold">${hit2}</span>！`);
-            applyHelperTurnDamage();
-            if (currentMonster.curHp <= 0) onMonsterDefeated(); else scheduleEnemyTurn();
-          }
-        }, 350);
-      }
-      else if (skillKey === 'shakkondo') {
-        if (RPG_STATE.curMp < 5) return alertDQ("MPが足りません");
-        RPG_STATE.curMp -= 5;
-        RPG_STATE.isTurnProcessing = true;
-        playSfx('critical');
-        flashScreen();
-        const dmg = Math.floor(RPG_STATE.tapDamage * 18);
-        currentMonster.curHp = Math.max(0, currentMonster.curHp - dmg);
-        drawMonsterCanvas(true);
-        updateMonsterUI();
-        logBattle(`特級呪具 <span class="text-purple-400 font-bold">釈魂刀</span>！ 物質の硬さを無視し【魂】を直接切断！ <span class="text-yellow-300 font-bold">${dmg}</span> の貫通ダメージ！`);
-        applyHelperTurnDamage();
-        if (currentMonster.curHp <= 0) onMonsterDefeated(); else scheduleEnemyTurn();
-      }
-      else if (skillKey === 'amanosakahoko') {
-        if (RPG_STATE.curMp < 4) return alertDQ("MPが たりない！");
-        RPG_STATE.curMp -= 4;
-        RPG_STATE.isTurnProcessing = true;
-        playSfx('hit');
-        const dmg = Math.floor(RPG_STATE.tapDamage * 12);
-        currentMonster.curHp = Math.max(0, currentMonster.curHp - dmg);
-        drawMonsterCanvas(true);
-        updateMonsterUI();
-        logBattle(`特級呪具 <span class="text-cyan-400 font-bold">天逆鉾</span>！ 術式を強制解除！ <span class="text-yellow-300 font-bold">${dmg}</span> の解呪ダメージ！`);
-        applyHelperTurnDamage();
-        if (currentMonster.curHp <= 0) onMonsterDefeated(); else scheduleEnemyTurn();
-      }
-      updateHeroStatsUI();
-    }
-
-    function updateZoneUI() {
-      const badge = document.getElementById('zoneBadge');
-      const battleWin = document.getElementById('battleWindow');
-
-      if (RPG_STATE.zoneTurns > 0) {
-        if (badge) {
-          badge.classList.remove('hidden');
-          document.getElementById('zoneTimerDisplay').innerText = RPG_STATE.zoneTurns;
-        }
-        if (battleWin) battleWin.classList.add('zone-aura');
-      } else {
-        if (badge) badge.classList.add('hidden');
-        if (battleWin) battleWin.classList.remove('zone-aura');
-      }
-    }
-
-    function showFloatingDamage(targetId, amount, isCrit, isKokusen = false) {
-      const target = document.getElementById(targetId);
-      if (!target) return;
-
-      const pop = document.createElement('div');
-      if (isKokusen) {
-        pop.className = 'damage-pop text-red-500 text-2xl font-black drop-shadow-[0_0_8px_rgba(255,0,0,0.9)] animate-bounce';
-        pop.innerText = `⚡黒閃 ${amount}!!`;
-      } else {
-        pop.className = `damage-pop ${isCrit ? 'text-yellow-300 text-xl' : 'text-white text-base'}`;
-        pop.innerText = isCrit ? `💥 ${amount}!!` : `-${amount}`;
-      }
-      
-      const rect = target.getBoundingClientRect();
-      pop.style.left = `${rect.left + rect.width / 2 - 20}px`;
-      pop.style.top = `${rect.top + rect.height / 2 - 20}px`;
-
-      document.body.appendChild(pop);
-      setTimeout(() => pop.remove(), 800);
-    }
-
-    function onMonsterDefeated() {
-      playSfx('select');
-      RPG_STATE.gold += currentMonster.gold;
-      RPG_STATE.exp += currentMonster.exp;
-      RPG_STATE.kills++;
-
-      logBattle(`<span class="text-yellow-300">${currentMonster.name}</span> を たおした！ <span class="text-yellow-400">${currentMonster.gold} G</span> と <span class="text-blue-400">${currentMonster.exp} EXP</span> をかくとく！`);
-
-      checkLevelUp();
-      RPG_STATE.stage++;
-      RPG_STATE.maxStage = Math.max(RPG_STATE.maxStage, RPG_STATE.stage);
-
-      setTimeout(() => {
-        initMonster();
-      }, 1200);
-    }
-
-    function checkLevelUp() {
-      if (RPG_STATE.exp >= RPG_STATE.nextExp) {
-        RPG_STATE.level++;
-        RPG_STATE.exp -= RPG_STATE.nextExp;
-        RPG_STATE.nextExp = Math.floor(RPG_STATE.nextExp * 1.5);
-        RPG_STATE.maxHp += 25;
-        RPG_STATE.curHp = RPG_STATE.maxHp;
-        RPG_STATE.maxMp += 8;
-        RPG_STATE.curMp = RPG_STATE.maxMp;
-        RPG_STATE.tapDamage += 8;
-        RPG_STATE.def += 3;
-
-        playSfx('critical');
-        logBattle(`<span class="text-yellow-300 font-bold">✨ LEVEL UP！ Lv.${RPG_STATE.level} になった！ 全ステータス上昇！</span>`);
-      }
-    }
-
-    function buyHelper(key) {
-      const helper = RPG_STATE.helpers[key];
-      const cost = Math.floor(helper.baseCost * Math.pow(1.2, helper.count));
-
-      if (RPG_STATE.gold >= cost) {
-        playSfx('select');
-        RPG_STATE.gold -= cost;
-        helper.count++;
-        recalcAutoDps();
-        updateHeroStatsUI();
-      } else {
-        alertDQ("ゴールドが たりない！");
-      }
-    }
-
-    function recalcAutoDps() {
-      let dps = 0;
-      for (const k in RPG_STATE.helpers) {
-        dps += RPG_STATE.helpers[k].count * RPG_STATE.helpers[k].dps;
-      }
-      RPG_STATE.autoDps = dps;
-    }
-
-    function updateHeroStatsUI() {
-      document.getElementById('headerLv').innerText = RPG_STATE.level;
-      document.getElementById('headerGold').innerText = RPG_STATE.gold.toLocaleString();
-      document.getElementById('battleHeroLv').innerText = RPG_STATE.level;
-      document.getElementById('heroCurHp').innerText = RPG_STATE.curHp;
-      document.getElementById('heroMaxHp').innerText = RPG_STATE.maxHp;
-      document.getElementById('heroCurMp').innerText = RPG_STATE.curMp;
-      document.getElementById('heroMaxMp').innerText = RPG_STATE.maxMp;
-
-      const heroHpPct = Math.max(0, Math.min(100, (RPG_STATE.curHp / RPG_STATE.maxHp) * 100));
-      document.getElementById('heroHpBar').style.width = `${heroHpPct}%`;
-
-      const heroMpPct = Math.max(0, Math.min(100, (RPG_STATE.curMp / RPG_STATE.maxMp) * 100));
-      document.getElementById('heroMpBar').style.width = `${heroMpPct}%`;
-
-      document.getElementById('statLevel').innerText = RPG_STATE.level;
-      document.getElementById('statExp').innerText = RPG_STATE.exp;
-      document.getElementById('statNextExp').innerText = RPG_STATE.nextExp;
-      document.getElementById('statGold').innerText = RPG_STATE.gold.toLocaleString();
-      document.getElementById('statAutoDps').innerText = RPG_STATE.autoDps;
-      document.getElementById('statKills').innerText = RPG_STATE.kills;
-      document.getElementById('rpgTapDmg').innerText = RPG_STATE.tapDamage * (RPG_STATE.baikiltTurns > 0 ? 3 : 1);
-      document.getElementById('rpgDef').innerText = RPG_STATE.def;
-
-      const expPct = Math.min(100, (RPG_STATE.exp / RPG_STATE.nextExp) * 100);
-      document.getElementById('expBar').style.width = `${expPct}%`;
-
-      for (const k in RPG_STATE.helpers) {
-        const helper = RPG_STATE.helpers[k];
-        const cost = Math.floor(helper.baseCost * Math.pow(1.2, helper.count));
-        document.getElementById(`count-${k}`).innerText = helper.count;
-        document.getElementById(`cost-${k}`).innerText = cost;
-      }
-
-      // Update My Stats in World Ranking Tab
-      const myStatStage = document.getElementById('myStatStage');
-      if (myStatStage) myStatStage.innerText = `第 ${RPG_STATE.maxStage} 階層`;
-      const myStatLv = document.getElementById('myStatLv');
-      if (myStatLv) myStatLv.innerText = `Lv.${RPG_STATE.level}`;
-      const myStatKills = document.getElementById('myStatKills');
-      if (myStatKills) myStatKills.innerText = `${RPG_STATE.kills} 匹`;
-      const myStatGold = document.getElementById('myStatGold');
-      if (myStatGold) myStatGold.innerText = `${RPG_STATE.gold.toLocaleString()} G`;
-    }
-
-    function logBattle(htmlMsg) {
-      const log = document.getElementById('battleLog');
-      if (log) {
-        log.innerHTML = htmlMsg;
-      }
-    }
-
-    /* ------------------------------------------------------------------
-       4. DQ FERTILIZER CALCULATOR LOGIC & SMART OPTIMIZER
-       ------------------------------------------------------------------ */
-    const FERTILIZER_DATABASE = [
-      { id: 'koudo', name: '高度化成 (14-14-14)', n: 14, p: 14, k: 14 },
-      { id: 'ryuka', name: '硫加燐硝安 (15-15-15)', n: 15, p: 15, k: 15 },
-      { id: 'nyoso', name: '尿素 (46-0-0)', n: 46, p: 0, k: 0 },
-      { id: 'kaseki', name: '過燐酸石灰 (0-20-0)', n: 0, p: 20, k: 0 },
-      { id: 'ryukai', name: '硫酸加里 (0-0-50)', n: 0, p: 0, k: 50 },
-      { id: 'keifun', name: '発酵鶏ふん (3.0-5.0-2.0)', n: 3.0, p: 5.0, k: 2.0 },
-      { id: 'gyufun', name: '牛ふんたいひ (1.5-1.5-1.0)', n: 1.5, p: 1.5, k: 1.0 }
-    ];
-
-    const CROP_PRESETS = {
-      tomato: { n: 15, p: 20, k: 18 },
-      cucumber: { n: 20, p: 18, k: 22 },
-      eggplant: { n: 22, p: 18, k: 22 },
-      spinach: { n: 12, p: 15, k: 12 },
-      cabbage: { n: 25, p: 20, k: 20 },
-      onion: { n: 20, p: 15, k: 20 },
-      rice: { n: 8, p: 8, k: 8 }
-    };
-
-    let userFertilizerInputs = {};
-
-    function initFertilizerInputsUI() {
-      const container = document.getElementById('fertilizerInputsContainer');
-      container.innerHTML = '';
-
-      FERTILIZER_DATABASE.forEach(fert => {
-        if (userFertilizerInputs[fert.id] === undefined) {
-          userFertilizerInputs[fert.id] = 0;
-        }
-
-        const div = document.createElement('div');
-        div.className = 'p-2 border border-white/20 bg-black flex items-center justify-between gap-2';
-        div.innerHTML = `
-          <div class="flex-1">
-            <div class="font-bold text-yellow-300 text-xs">${fert.name}</div>
-            <div class="text-[10px] text-gray-400">成分比: N:${fert.n}% / P:${fert.p}% / K:${fert.k}%</div>
-          </div>
-          <div class="flex items-center gap-1">
-            <input type="number" id="fert_input_${fert.id}" value="${userFertilizerInputs[fert.id]}" min="0" step="1" onchange="onFertilizerAmountChange('${fert.id}')" class="w-20 bg-gray-900 border border-white p-1 text-right text-white font-mono">
-            <span class="text-gray-300 text-xs">kg</span>
-          </div>
-        `;
-        container.appendChild(div);
-      });
-    }
-
-    function onFertilizerAmountChange(id) {
-      const val = parseFloat(document.getElementById(`fert_input_${id}`).value) || 0;
-      userFertilizerInputs[id] = Math.max(0, val);
-      recalculateFertilizer();
-    }
-
-    function applyCropPreset() {
-      playSfx('select');
-      const val = document.getElementById('cropPresetSelect').value;
-      if (val in CROP_PRESETS) {
-        document.getElementById('targetN').value = CROP_PRESETS[val].n;
-        document.getElementById('targetP').value = CROP_PRESETS[val].p;
-        document.getElementById('targetK').value = CROP_PRESETS[val].k;
-        recalculateFertilizer();
-      }
-    }
-
-    function getAreaFactor10a() {
-      const val = parseFloat(document.getElementById('calcAreaInput').value) || 10;
-      const unit = document.getElementById('calcUnitSelect').value;
-      
-      if (unit === '10a') return val;
-      if (unit === 'm2') return val / 1000.0;
-      if (unit === 'tsubo') return (val * 3.30578) / 1000.0;
-      if (unit === 'tan') return (val * 991.735) / 1000.0;
-      return 1.0;
-    }
-
-    function recalculateFertilizer() {
-      const areaFactor = getAreaFactor10a();
-      const targetN_10a = parseFloat(document.getElementById('targetN').value) || 0;
-      const targetP_10a = parseFloat(document.getElementById('targetP').value) || 0;
-      const targetK_10a = parseFloat(document.getElementById('targetK').value) || 0;
-
-      const totalTargetN = targetN_10a * areaFactor;
-      const totalTargetP = targetP_10a * areaFactor;
-      const totalTargetK = targetK_10a * areaFactor;
-
-      let currentN = 0, currentP = 0, currentK = 0;
-
-      FERTILIZER_DATABASE.forEach(fert => {
-        const qty = userFertilizerInputs[fert.id] || 0;
-        currentN += qty * (fert.n / 100.0);
-        currentP += qty * (fert.p / 100.0);
-        currentK += qty * (fert.k / 100.0);
-      });
-
-      document.getElementById('targetNVal').innerText = totalTargetN.toFixed(1);
-      document.getElementById('targetPVal').innerText = totalTargetP.toFixed(1);
-      document.getElementById('targetKVal').innerText = totalTargetK.toFixed(1);
-
-      document.getElementById('currentNVal').innerText = currentN.toFixed(1);
-      document.getElementById('currentPVal').innerText = currentP.toFixed(1);
-      document.getElementById('currentKVal').innerText = currentK.toFixed(1);
-
-      updateGauge('n', currentN, totalTargetN, 'nBar', 'nStatusTag');
-      updateGauge('p', currentP, totalTargetP, 'pBar', 'pStatusTag');
-      updateGauge('k', currentK, totalTargetK, 'kBar', 'kStatusTag');
-    }
-
-    function updateGauge(type, current, target, barId, tagId) {
-      const pct = target > 0 ? Math.min(150, (current / target) * 100) : 0;
-      const bar = document.getElementById(barId);
-      const tag = document.getElementById(tagId);
-
-      bar.style.width = `${Math.min(100, pct)}%`;
-
-      if (pct < 85) {
-        tag.innerText = "不足";
-        tag.className = "text-yellow-400 font-bold";
-        bar.className = "dq-bar-fill bg-yellow-500 h-full";
-      } else if (pct <= 115) {
-        tag.innerText = "適量 (バッチリ)";
-        tag.className = "text-emerald-400 font-bold";
-        bar.className = "dq-bar-fill bg-emerald-500 h-full";
-      } else {
-        tag.innerText = "過剰";
-        tag.className = "text-red-400 font-bold";
-        bar.className = "dq-bar-fill bg-red-600 h-full";
-      }
-    }
-
-    function autoOptimizeFertilizer() {
-      playSfx('select');
-      const areaFactor = getAreaFactor10a();
-      const targetN = (parseFloat(document.getElementById('targetN').value) || 0) * areaFactor;
-      const targetP = (parseFloat(document.getElementById('targetP').value) || 0) * areaFactor;
-      const targetK = (parseFloat(document.getElementById('targetK').value) || 0) * areaFactor;
-
-      const minNeed = Math.min(targetN, targetP, targetK);
-      const koudoQty = (minNeed / 0.14);
-
-      const remN = Math.max(0, targetN - (koudoQty * 0.14));
-      const remP = Math.max(0, targetP - (koudoQty * 0.14));
-      const remK = Math.max(0, targetK - (koudoQty * 0.14));
-
-      const nyosoQty = remN / 0.46;
-      const kasekiQty = remP / 0.20;
-      const ryukaiQty = remK / 0.50;
-
-      userFertilizerInputs['koudo'] = Math.round(koudoQty);
-      userFertilizerInputs['nyoso'] = Math.round(nyosoQty);
-      userFertilizerInputs['kaseki'] = Math.round(kasekiQty);
-      userFertilizerInputs['ryukai'] = Math.round(ryukaiQty);
-      userFertilizerInputs['keifun'] = 0;
-      userFertilizerInputs['gyufun'] = 0;
-
-      initFertilizerInputsUI();
-      recalculateFertilizer();
-
-      alertDQ("⚡ ガンガンいこうぜ！ 自動施肥調整が完了しました！");
-    }
-
-    /* ------------------------------------------------------------------
-       5. FIRESTORE DATABASE HISTORY SAVING
-       ------------------------------------------------------------------ */
-    async function saveCalculationToFirestore() {
-      if (!window.currentUser) return alertDQ("ログインしてから保存してください。");
-      playSfx('select');
-
-      const cropName = document.getElementById('cropPresetSelect').selectedOptions[0].text;
-      const areaVal = document.getElementById('calcAreaInput').value;
-      const unitVal = document.getElementById('calcUnitSelect').value;
-
-      const record = {
-        crop: cropName,
-        area: `${areaVal} ${unitVal}`,
-        targetN: document.getElementById('targetN').value,
-        targetP: document.getElementById('targetP').value,
-        targetK: document.getElementById('targetK').value,
-        inputs: { ...userFertilizerInputs },
-        createdAt: new Date().toISOString()
-      };
-
-      try {
-        const colRef = window.collection(window.db, 'artifacts', window.appId, 'users', window.currentUser.uid, 'fertilizer_history');
-        await window.addDoc(colRef, record);
-        alertDQ("📜 施肥記録を「ぼうけんの記録」へ保存しました！");
-        loadUserHistory();
-      } catch (err) {
-        console.error("Save history error", err);
-        alertDQ("保存中にエラーが発生しました。");
-      }
-    }
-
-    async function loadUserHistory() {
-      if (!window.currentUser) return;
-      const container = document.getElementById('historyListContainer');
-      container.innerHTML = '<div class="text-center py-4 text-gray-400">記録を取得中...</div>';
-
-      try {
-        const colRef = window.collection(window.db, 'artifacts', window.appId, 'users', window.currentUser.uid, 'fertilizer_history');
-        const snap = await window.getDocs(colRef);
-
-        if (snap.empty) {
-          container.innerHTML = '<div class="text-center py-6 text-gray-400">保存された施肥計算の記録はありません。</div>';
-          return;
-        }
-
-        container.innerHTML = '';
-        snap.forEach(docSnap => {
-          const data = docSnap.data();
-          const div = document.createElement('div');
-          div.className = 'p-3 border border-white/30 bg-black/80 flex flex-wrap justify-between items-center gap-2 text-xs';
-          div.innerHTML = `
-            <div>
-              <div class="font-bold text-yellow-300 text-sm">${data.crop} (${data.area})</div>
-              <div class="text-gray-400 text-[10px]">保存日: ${new Date(data.createdAt).toLocaleString()}</div>
-              <div class="text-emerald-400 mt-1">目標: N:${data.targetN} / P:${data.targetP} / K:${data.targetK} kg/10a</div>
-            </div>
-            <button onclick='loadHistoryItemToCalc(${JSON.stringify(data.inputs)})' class="dq-btn bg-yellow-900 border border-white text-white px-3 py-1 font-bold hover:bg-yellow-700">
-              ⚡ 配合を復元
+}'></textarea>
+        </div>
+        <div id="config-error-msg" class="hidden text-xs text-red-600 bg-red-50 border border-red-200 rounded-lg p-2.5"></div>
+        <div class="flex flex-wrap items-center justify-between gap-2 pt-2">
+          <button type="button" onclick="resetCustomFirebaseConfig()" class="text-xs text-stone-500 hover:text-red-600 underline px-2 py-1.5">
+            カスタム設定をリセット
+          </button>
+          <div class="flex items-center gap-2">
+            <button type="button" onclick="closeConfigModal()" class="px-4 py-2 text-sm font-medium text-stone-600 bg-stone-100 hover:bg-stone-200 rounded-xl transition">
+              キャンセル
             </button>
-          `;
-          container.appendChild(div);
-        });
-      } catch (err) {
-        console.error("Load history error", err);
-        container.innerHTML = '<div class="text-center py-4 text-red-400">履歴の取得に失敗しました。</div>';
-      }
+            <button type="button" onclick="saveCustomFirebaseConfig()" class="px-5 py-2 text-sm font-bold text-white bg-agri-600 hover:bg-agri-700 rounded-xl shadow-sm transition">
+              保存して再接続
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Custom Confirm Modal (Replaces window.confirm) -->
+  <div id="confirm-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/50 backdrop-blur-sm p-4">
+    <div class="bg-white rounded-2xl shadow-xl max-w-sm w-full p-6 border border-stone-200">
+      <div class="flex items-center gap-3 text-amber-600 mb-3">
+        <div class="w-10 h-10 rounded-full bg-amber-100 flex items-center justify-center shrink-0">
+          <i class="fa-solid fa-triangle-exclamation text-lg"></i>
+        </div>
+        <h3 id="confirm-title" class="font-bold text-stone-800 text-base">削除の確認</h3>
+      </div>
+      <p id="confirm-message" class="text-sm text-stone-600 mb-6 leading-relaxed">このデータをクラウドから完全に削除しますか？</p>
+      <div class="flex justify-end gap-2.5">
+        <button id="confirm-cancel-btn" class="px-4 py-2 text-sm font-medium text-stone-600 bg-stone-100 hover:bg-stone-200 rounded-xl transition">
+          キャンセル
+        </button>
+        <button id="confirm-ok-btn" class="px-4 py-2 text-sm font-bold text-white bg-red-600 hover:bg-red-700 rounded-xl shadow-sm transition">
+          削除する
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Header Navigation -->
+  <header class="bg-white border-b border-stone-200 sticky top-0 z-30 shadow-xs">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
+      <!-- Brand -->
+      <div class="flex items-center gap-2.5">
+        <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-agri-500 to-agri-700 text-white flex items-center justify-center shadow-sm">
+          <i class="fa-solid fa-seedling text-lg"></i>
+        </div>
+        <div>
+          <div class="flex items-center gap-2">
+            <span class="font-display font-bold text-lg sm:text-xl text-agri-900 tracking-tight">AgriLog</span>
+            <span class="hidden sm:inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-agri-100 text-agri-800">
+              CLOUD SYNC
+            </span>
+          </div>
+          <p class="text-[11px] text-stone-500 hidden sm:block">肥料計算・作物成長記録クラウド</p>
+        </div>
+      </div>
+
+      <!-- Auth & Config Controls -->
+      <div class="flex items-center gap-2 sm:gap-3">
+        <!-- Firebase Config Button -->
+        <button onclick="openConfigModal()" title="Firebase接続設定（GitHub Pages公開用）" class="p-2.5 text-stone-500 hover:text-agri-700 hover:bg-agri-50 rounded-xl border border-stone-200 transition flex items-center gap-1.5 text-xs font-medium">
+          <i class="fa-solid fa-gear"></i>
+          <span class="hidden md:inline">Firebase設定</span>
+        </button>
+
+        <!-- Auth Loading Spinner -->
+        <div id="auth-loading" class="flex items-center gap-2 text-xs text-stone-500 px-3 py-2">
+          <i class="fa-solid fa-circle-notch fa-spin text-agri-600"></i>
+          <span>認証確認中...</span>
+        </div>
+
+        <!-- Logged Out State -->
+        <div id="auth-logged-out" class="hidden">
+          <button onclick="signInWithGoogle()" class="flex items-center gap-2 bg-white hover:bg-stone-50 text-stone-700 font-bold text-xs sm:text-sm px-3.5 py-2 rounded-xl border border-stone-300 shadow-xs transition active:scale-[0.98]">
+            <svg class="w-4 h-4" viewBox="0 0 24 24">
+              <path fill="#4285F4" d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17Z"/>
+              <path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.11-6.72-4.96H1.29v3.14C3.26 21.3 7.31 24 12 24Z"/>
+              <path fill="#FBBC05" d="M5.28 14.24c-.24-.72-.38-1.49-.38-2.24s.14-1.52.38-2.24V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.99-3.14Z"/>
+              <path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.99 3.14c.95-2.85 3.6-4.96 6.72-4.96Z"/>
+            </svg>
+            <span>Googleでログイン</span>
+          </button>
+        </div>
+
+        <!-- Logged In Profile -->
+        <div id="auth-logged-in" class="hidden items-center gap-2.5">
+          <div class="flex items-center gap-2 bg-agri-50 border border-agri-200 rounded-full pl-1.5 pr-3 py-1">
+            <img id="user-avatar" src="" alt="User" class="w-7 h-7 rounded-full object-cover bg-agri-200" onerror="this.src='https://placehold.co/64x64/428a57/ffffff?text=U'">
+            <div class="hidden sm:block text-left leading-tight">
+              <p id="user-name" class="text-xs font-bold text-stone-800 max-w-[120px] truncate">ユーザー</p>
+              <p id="user-email" class="text-[10px] text-stone-500 max-w-[120px] truncate">user@example.com</p>
+            </div>
+          </div>
+          <button onclick="signOutUser()" title="ログアウト" class="p-2 text-stone-500 hover:text-red-600 hover:bg-red-50 rounded-xl transition text-xs font-medium flex items-center gap-1">
+            <i class="fa-solid fa-right-from-bracket"></i>
+            <span class="hidden md:inline">ログアウト</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Content Container -->
+  <main class="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 py-6">
+
+    <!-- Unauthenticated Hero Banner (Shown when logged out) -->
+    <div id="login-hero-banner" class="hidden mb-8 bg-gradient-to-br from-agri-800 via-agri-700 to-agri-600 rounded-3xl p-6 sm:p-10 text-white shadow-lg relative overflow-hidden">
+      <div class="absolute -right-10 -bottom-10 opacity-10 pointer-events-none">
+        <i class="fa-solid fa-wheat-awn text-[200px]"></i>
+      </div>
+      <div class="relative z-10 max-w-2xl">
+        <div class="inline-flex items-center gap-2 bg-white/15 backdrop-blur-xs px-3 py-1 rounded-full text-xs font-semibold mb-4">
+          <i class="fa-solid fa-cloud-arrow-up text-agri-200"></i>
+          <span>クラウド同期対応・圃場データ管理</span>
+        </div>
+        <h1 class="text-2xl sm:text-3xl font-bold leading-snug mb-3">
+          施肥設計の計算から、作物の成長記録まで。<br class="hidden sm:inline">あなたのGoogleアカウントに安全に保存。
+        </h1>
+        <p class="text-sm sm:text-base text-agri-100 mb-6 leading-relaxed">
+          ログインすると、計算した肥料配合データや日々の栽培メモ・写真をクラウド（Firestore）に自動保存。スマホやPCからいつでも再ログインして続きを確認できます。
+        </p>
+        <div class="flex flex-wrap items-center gap-3">
+          <button onclick="signInWithGoogle()" class="flex items-center gap-3 bg-white text-stone-800 hover:bg-agri-50 font-bold text-sm sm:text-base px-6 py-3.5 rounded-2xl shadow-md transition active:scale-[0.98]">
+            <svg class="w-5 h-5" viewBox="0 0 24 24">
+              <path fill="#4285F4" d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17Z"/>
+              <path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.11-6.72-4.96H1.29v3.14C3.26 21.3 7.31 24 12 24Z"/>
+              <path fill="#FBBC05" d="M5.28 14.24c-.24-.72-.38-1.49-.38-2.24s.14-1.52.38-2.24V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.99-3.14Z"/>
+              <path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.99 3.14c.95-2.85 3.6-4.96 6.72-4.96Z"/>
+            </svg>
+            <span>Googleアカウントでログインして始める</span>
+          </button>
+          <button onclick="switchTab('guide')" class="px-5 py-3.5 rounded-2xl bg-agri-900/40 hover:bg-agri-900/60 text-white text-sm font-medium border border-white/20 transition">
+            <i class="fa-brands fa-github mr-1.5"></i>GitHub Pages 公開手順を見る
+          </button>
+        </div>
+        <p id="auth-domain-warning" class="hidden mt-4 text-xs bg-amber-500/20 border border-amber-300/40 text-amber-100 rounded-xl p-3">
+          <i class="fa-solid fa-circle-info mr-1"></i>
+          現在カスタムFirebase未設定、または承認済みドメイン外の可能性があります。右上の「Firebase設定」または「GitHub Pages 公開手順」をご確認ください。
+        </p>
+      </div>
+    </div>
+
+    <!-- Navigation Tabs -->
+    <div class="flex overflow-x-auto gap-2 pb-2 mb-6 border-b border-stone-200 no-scrollbar">
+      <button id="tab-btn-fertilizer" onclick="switchTab('fertilizer')" class="tab-btn active flex items-center gap-2 px-4 py-2.5 rounded-xl font-bold text-sm whitespace-nowrap transition bg-agri-600 text-white shadow-xs">
+        <i class="fa-solid fa-calculator"></i>
+        <span>肥料計算 &amp; 履歴</span>
+        <span id="badge-fert-count" class="ml-1 px-2 py-0.5 text-xs rounded-full bg-white/20 text-white">0</span>
+      </button>
+      <button id="tab-btn-growth" onclick="switchTab('growth')" class="tab-btn flex items-center gap-2 px-4 py-2.5 rounded-xl font-bold text-sm whitespace-nowrap transition bg-white text-stone-600 hover:bg-stone-100 border border-stone-200">
+        <i class="fa-solid fa-leaf"></i>
+        <span>作物成長記録</span>
+        <span id="badge-growth-count" class="ml-1 px-2 py-0.5 text-xs rounded-full bg-stone-100 text-stone-600">0</span>
+      </button>
+      <button id="tab-btn-guide" onclick="switchTab('guide')" class="tab-btn flex items-center gap-2 px-4 py-2.5 rounded-xl font-bold text-sm whitespace-nowrap transition bg-white text-stone-600 hover:bg-stone-100 border border-stone-200">
+        <i class="fa-brands fa-github"></i>
+        <span>GitHub Pages公開 &amp; Firebase設定</span>
+      </button>
+    </div>
+
+    <!-- ========================================== -->
+    <!-- TAB 1: FERTILIZER CALCULATOR & HISTORY     -->
+    <!-- ========================================== -->
+    <section id="tab-fertilizer" class="space-y-8">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+
+        <!-- Calculator Input Card (7 cols) -->
+        <div class="lg:col-span-7 bg-white rounded-2xl shadow-xs border border-stone-200 p-5 sm:p-6">
+          <div class="flex items-center justify-between mb-5 pb-3 border-b border-stone-100">
+            <div class="flex items-center gap-2.5">
+              <div class="w-8 h-8 rounded-lg bg-agri-100 text-agri-700 flex items-center justify-center">
+                <i class="fa-solid fa-scale-balanced"></i>
+              </div>
+              <h2 class="font-bold text-lg text-stone-800">施肥量シミュレーター</h2>
+            </div>
+            <button type="button" onclick="resetFertForm()" class="text-xs text-stone-500 hover:text-agri-700 flex items-center gap-1 px-2.5 py-1.5 rounded-lg hover:bg-stone-100 transition">
+              <i class="fa-solid fa-rotate-left"></i> リセット
+            </button>
+          </div>
+
+          <form id="fertilizer-form" onsubmit="handleSaveFertilizer(event)" class="space-y-5">
+            <!-- Crop & Field Name -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+                <label class="block text-xs font-bold text-stone-700 mb-1.5">作物名・圃場名 <span class="text-red-500">*</span></label>
+                <input type="text" id="fert-crop" required placeholder="例：トマト（第1ハウス）" class="w-full px-3.5 py-2.5 rounded-xl border border-stone-300 text-sm focus:ring-2 focus:ring-agri-500 focus:border-agri-500 outline-none">
+              </div>
+              <div>
+                <label class="block text-xs font-bold text-stone-700 mb-1.5">施肥予定日</label>
+                <input type="date" id="fert-date" class="w-full px-3.5 py-2.5 rounded-xl border border-stone-300 text-sm focus:ring-2 focus:ring-agri-500 focus:border-agri-500 outline-none">
+              </div>
+            </div>
+
+            <!-- Area Input -->
+            <div class="bg-soil-50 p-4 rounded-xl border border-soil-200">
+              <label class="block text-xs font-bold text-soil-800 mb-2">1. 栽培面積を入力</label>
+              <div class="flex flex-wrap sm:flex-nowrap items-center gap-2">
+                <input type="number" id="fert-area" step="any" min="0.01" value="100" required oninput="calculateFertilizer()" class="w-full sm:w-1/2 px-3.5 py-2.5 bg-white rounded-xl border border-stone-300 text-base font-bold text-stone-800 focus:ring-2 focus:ring-agri-500 outline-none">
+                <select id="fert-area-unit" onchange="calculateFertilizer()" class="w-full sm:w-1/2 px-3.5 py-2.5 bg-white rounded-xl border border-stone-300 text-sm font-medium text-stone-700 focus:ring-2 focus:ring-agri-500 outline-none">
+                  <option value="m2">平方メートル (㎡)</option>
+                  <option value="a">アール (a / 100㎡)</option>
+                  <option value="10a">反・10アール (10a / 1,000㎡)</option>
+                </select>
+              </div>
+              <p id="area-conversion-hint" class="text-xs text-stone-500 mt-1.5">換算面積: 100 ㎡（0.1 反）</p>
+            </div>
+
+            <!-- Target Nutrient (per 10a) -->
+            <div class="bg-agri-50/70 p-4 rounded-xl border border-agri-200">
+              <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+                <label class="text-xs font-bold text-agri-900">2. 基準施肥量（10a＝1,000㎡あたりの成分量 kg）</label>
+                <select id="fert-preset-crop" onchange="applyCropPreset()" class="text-xs bg-white border border-agri-300 text-agri-800 rounded-lg px-2.5 py-1 font-medium outline-none">
+                  <option value="">作物プリセットを選択...</option>
+                  <option value="15,15,15">果菜類標準（15-15-15 kg/10a）</option>
+                  <option value="20,18,18">トマト・ナス基肥（20-18-18 kg/10a）</option>
+                  <option value="12,10,10">葉菜類・キャベツ（12-10-10 kg/10a）</option>
+                  <option value="8,10,10">根菜類・ダイコン（8-10-10 kg/10a）</option>
+                  <option value="6,8,8">水稲基肥（6-8-8 kg/10a）</option>
+                </select>
+              </div>
+              <div class="grid grid-cols-3 gap-3">
+                <div>
+                  <span class="block text-[11px] font-bold text-blue-700 mb-1">窒素 (N) kg/10a</span>
+                  <input type="number" id="target-n" step="0.1" min="0" value="15" oninput="calculateFertilizer()" class="w-full px-3 py-2 bg-white rounded-xl border border-stone-300 text-sm font-bold text-center focus:ring-2 focus:ring-blue-500 outline-none">
+                </div>
+                <div>
+                  <span class="block text-[11px] font-bold text-amber-700 mb-1">リン酸 (P) kg/10a</span>
+                  <input type="number" id="target-p" step="0.1" min="0" value="15" oninput="calculateFertilizer()" class="w-full px-3 py-2 bg-white rounded-xl border border-stone-300 text-sm font-bold text-center focus:ring-2 focus:ring-amber-500 outline-none">
+                </div>
+                <div>
+                  <span class="block text-[11px] font-bold text-purple-700 mb-1">カリウム (K) kg/10a</span>
+                  <input type="number" id="target-k" step="0.1" min="0" value="15" oninput="calculateFertilizer()" class="w-full px-3 py-2 bg-white rounded-xl border border-stone-300 text-sm font-bold text-center focus:ring-2 focus:ring-purple-500 outline-none">
+                </div>
+              </div>
+            </div>
+
+            <!-- Fertilizer Product Specs -->
+            <div class="bg-stone-50 p-4 rounded-xl border border-stone-200 space-y-3">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <label class="text-xs font-bold text-stone-800">3. 使用する肥料の保証成分（%）</label>
+                <div class="flex flex-wrap gap-1.5">
+                  <button type="button" onclick="setFertGrade('普通化成 8-8-8', 8, 8, 8)" class="text-[11px] px-2 py-1 bg-white border border-stone-300 hover:border-agri-500 rounded-lg font-medium transition">8-8-8</button>
+                  <button type="button" onclick="setFertGrade('高度化成 14-14-14', 14, 14, 14)" class="text-[11px] px-2 py-1 bg-white border border-stone-300 hover:border-agri-500 rounded-lg font-medium transition">14-14-14</button>
+                  <button type="button" onclick="setFertGrade('尿素 46-0-0', 46, 0, 0)" class="text-[11px] px-2 py-1 bg-white border border-stone-300 hover:border-agri-500 rounded-lg font-medium transition">尿素(46)</button>
+                  <button type="button" onclick="setFertGrade('ようりん 0-20-0', 0, 20, 0)" class="text-[11px] px-2 py-1 bg-white border border-stone-300 hover:border-agri-500 rounded-lg font-medium transition">ようりん(20)</button>
+                </div>
+              </div>
+
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <span class="block text-[11px] font-medium text-stone-600 mb-1">肥料銘柄名</span>
+                  <input type="text" id="fert-name" value="普通化成 8-8-8" placeholder="例：高度化成 14-14-14" class="w-full px-3 py-2 bg-white rounded-xl border border-stone-300 text-sm focus:ring-2 focus:ring-agri-500 outline-none">
+                </div>
+                <div>
+                  <span class="block text-[11px] font-medium text-stone-600 mb-1">基準にする成分</span>
+                  <select id="fert-basis" onchange="calculateFertilizer()" class="w-full px-3 py-2 bg-white rounded-xl border border-stone-300 text-sm font-medium focus:ring-2 focus:ring-agri-500 outline-none">
+                    <option value="N">窒素 (N) を基準に計算</option>
+                    <option value="P">リン酸 (P) を基準に計算</option>
+                    <option value="K">カリウム (K) を基準に計算</option>
+                  </select>
+                </div>
+              </div>
+
+              <div class="grid grid-cols-3 gap-3">
+                <div>
+                  <span class="block text-[11px] font-bold text-blue-700 mb-1">N 含有率 (%)</span>
+                  <input type="number" id="grade-n" step="0.1" min="0" max="100" value="8" oninput="calculateFertilizer()" class="w-full px-3 py-2 bg-white rounded-xl border border-stone-300 text-sm font-bold text-center outline-none">
+                </div>
+                <div>
+                  <span class="block text-[11px] font-bold text-amber-700 mb-1">P 含有率 (%)</span>
+                  <input type="number" id="grade-p" step="0.1" min="0" max="100" value="8" oninput="calculateFertilizer()" class="w-full px-3 py-2 bg-white rounded-xl border border-stone-300 text-sm font-bold text-center outline-none">
+                </div>
+                <div>
+                  <span class="block text-[11px] font-bold text-purple-700 mb-1">K 含有率 (%)</span>
+                  <input type="number" id="grade-k" step="0.1" min="0" max="100" value="8" oninput="calculateFertilizer()" class="w-full px-3 py-2 bg-white rounded-xl border border-stone-300 text-sm font-bold text-center outline-none">
+                </div>
+              </div>
+
+              <div class="grid grid-cols-2 gap-3 pt-1">
+                <div>
+                  <span class="block text-[11px] font-medium text-stone-600 mb-1">1袋あたりの重量 (kg / 任意)</span>
+                  <input type="number" id="bag-weight" step="0.5" min="0" value="20" oninput="calculateFertilizer()" class="w-full px-3 py-2 bg-white rounded-xl border border-stone-300 text-sm outline-none">
+                </div>
+                <div>
+                  <span class="block text-[11px] font-medium text-stone-600 mb-1">1袋あたりの価格 (円 / 任意)</span>
+                  <input type="number" id="bag-price" step="10" min="0" placeholder="例：2400" oninput="calculateFertilizer()" class="w-full px-3 py-2 bg-white rounded-xl border border-stone-300 text-sm outline-none">
+                </div>
+              </div>
+            </div>
+
+            <!-- Memo -->
+            <div>
+              <label class="block text-xs font-bold text-stone-700 mb-1.5">メモ（追肥タイミング・土壌状態など）</label>
+              <input type="text" id="fert-memo" placeholder="例：元肥として全層施肥、苦土石灰は1週間前に散布済み" class="w-full px-3.5 py-2.5 rounded-xl border border-stone-300 text-sm focus:ring-2 focus:ring-agri-500 outline-none">
+            </div>
+
+            <!-- Submit Button -->
+            <button type="submit" id="save-fert-btn" class="w-full py-3.5 px-6 bg-agri-600 hover:bg-agri-700 text-white font-bold rounded-xl shadow-md transition flex items-center justify-center gap-2 active:scale-[0.99]">
+              <i class="fa-solid fa-cloud-arrow-up"></i>
+              <span>計算結果をクラウドに保存</span>
+            </button>
+          </form>
+        </div>
+
+        <!-- Live Calculation Result Card (5 cols) -->
+        <div class="lg:col-span-5 space-y-6 lg:sticky lg:top-22">
+          <div class="bg-gradient-to-br from-agri-800 to-agri-900 text-white rounded-2xl shadow-lg p-6 border border-agri-700">
+            <div class="flex items-center justify-between mb-4">
+              <span class="text-xs font-bold uppercase tracking-wider text-agri-300">計算結果プレビュー</span>
+              <span id="calc-basis-badge" class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-agri-700 text-agri-100 border border-agri-600">
+                窒素 (N) 基準
+              </span>
+            </div>
+
+            <div class="bg-white/10 backdrop-blur-xs rounded-2xl p-5 mb-5 border border-white/15 text-center">
+              <p class="text-xs text-agri-200 mb-1">必要な肥料の現物総重量</p>
+              <div class="flex items-baseline justify-center gap-2">
+                <span id="res-total-kg" class="font-display text-4xl sm:text-5xl font-bold text-white tracking-tight">18.75</span>
+                <span class="text-lg font-bold text-agri-200">kg</span>
+              </div>
+              <p id="res-total-g" class="text-xs text-agri-300 mt-1">（18,750 g / 1㎡あたり 187.5 g）</p>
+            </div>
+
+            <!-- Actual Nutrient Supplied -->
+            <div class="space-y-3 mb-5">
+              <p class="text-xs font-bold text-agri-200">実際に投入される成分量（目標値との比較）</p>
+              <div class="grid grid-cols-3 gap-2.5 text-center">
+                <div class="bg-white/10 rounded-xl p-3 border border-white/10">
+                  <span class="block text-[11px] text-blue-300 font-bold">窒素 (N)</span>
+                  <span id="res-actual-n" class="block text-base font-bold mt-0.5">1.50 kg</span>
+                  <span id="res-target-n" class="block text-[10px] text-agri-300">目標: 1.50kg</span>
+                </div>
+                <div class="bg-white/10 rounded-xl p-3 border border-white/10">
+                  <span class="block text-[11px] text-amber-300 font-bold">リン酸 (P)</span>
+                  <span id="res-actual-p" class="block text-base font-bold mt-0.5">1.50 kg</span>
+                  <span id="res-target-p" class="block text-[10px] text-agri-300">目標: 1.50kg</span>
+                </div>
+                <div class="bg-white/10 rounded-xl p-3 border border-white/10">
+                  <span class="block text-[11px] text-purple-300 font-bold">カリ (K)</span>
+                  <span id="res-actual-k" class="block text-base font-bold mt-0.5">1.50 kg</span>
+                  <span id="res-target-k" class="block text-[10px] text-agri-300">目標: 1.50kg</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- Bags & Estimated Cost -->
+            <div class="grid grid-cols-2 gap-3 pt-4 border-t border-white/15 text-sm">
+              <div>
+                <span class="block text-[11px] text-agri-300">必要袋数目安</span>
+                <span id="res-bags" class="font-bold text-base">0.94 袋</span>
+              </div>
+              <div>
+                <span class="block text-[11px] text-agri-300">肥料代目安</span>
+                <span id="res-cost" class="font-bold text-base text-amber-300">- 円</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Cloud Sync Info Card -->
+          <div class="bg-white rounded-2xl p-4 border border-stone-200 flex items-start gap-3">
+            <div class="w-9 h-9 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center shrink-0 mt-0.5">
+              <i class="fa-solid fa-shield-halved"></i>
+            </div>
+            <div class="text-xs text-stone-600 leading-relaxed">
+              <p class="font-bold text-stone-800 mb-0.5">ユーザー専用クラウド保存</p>
+              保存した計算データはあなたのGoogleアカウントID（UID）に紐づいてFirestoreに保存されます。別の端末でログインしても閲覧できます。
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Saved Fertilizer Calculation History -->
+      <div class="bg-white rounded-2xl shadow-xs border border-stone-200 p-5 sm:p-6">
+        <div class="flex flex-wrap items-center justify-between gap-3 mb-5 pb-3 border-b border-stone-100">
+          <div class="flex items-center gap-2.5">
+            <div class="w-8 h-8 rounded-lg bg-soil-100 text-soil-700 flex items-center justify-center">
+              <i class="fa-solid fa-clock-rotate-left"></i>
+            </div>
+            <div>
+              <h3 class="font-bold text-lg text-stone-800">保存済みの肥料計算履歴</h3>
+              <p class="text-xs text-stone-500">ログイン中のアカウントに保存された施肥データ一覧</p>
+            </div>
+          </div>
+          <div class="relative w-full sm:w-64">
+            <i class="fa-solid fa-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 text-stone-400 text-xs"></i>
+            <input type="text" id="fert-search" oninput="renderFertilizerHistory()" placeholder="作物名・肥料名で検索..." class="w-full pl-8 pr-3 py-2 bg-stone-50 border border-stone-200 rounded-xl text-xs focus:ring-2 focus:ring-agri-500 outline-none">
+          </div>
+        </div>
+
+        <div id="fert-history-list" class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <!-- Dynamically populated -->
+        </div>
+      </div>
+    </section>
+
+    <!-- ========================================== -->
+    <!-- TAB 2: CROP GROWTH LOG                     -->
+    <!-- ========================================== -->
+    <section id="tab-growth" class="hidden space-y-8">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+
+        <!-- Growth Log Entry Form (5 cols) -->
+        <div class="lg:col-span-5 bg-white rounded-2xl shadow-xs border border-stone-200 p-5 sm:p-6">
+          <div class="flex items-center gap-2.5 mb-5 pb-3 border-b border-stone-100">
+            <div class="w-8 h-8 rounded-lg bg-agri-100 text-agri-700 flex items-center justify-center">
+              <i class="fa-solid fa-pen-to-square"></i>
+            </div>
+            <h2 class="font-bold text-lg text-stone-800">作物の成長記録を追加</h2>
+          </div>
+
+          <form id="growth-form" onsubmit="handleSaveGrowthLog(event)" class="space-y-4">
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label class="block text-xs font-bold text-stone-700 mb-1">作物名 <span class="text-red-500">*</span></label>
+                <input type="text" id="growth-crop" required placeholder="例：ミニトマト" class="w-full px-3.5 py-2.5 rounded-xl border border-stone-300 text-sm focus:ring-2 focus:ring-agri-500 outline-none">
+              </div>
+              <div>
+                <label class="block text-xs font-bold text-stone-700 mb-1">品種名（任意）</label>
+                <input type="text" id="growth-variety" placeholder="例：千果（ちか）" class="w-full px-3.5 py-2.5 rounded-xl border border-stone-300 text-sm focus:ring-2 focus:ring-agri-500 outline-none">
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label class="block text-xs font-bold text-stone-700 mb-1">観察日 <span class="text-red-500">*</span></label>
+                <input type="date" id="growth-date" required class="w-full px-3.5 py-2.5 rounded-xl border border-stone-300 text-sm focus:ring-2 focus:ring-agri-500 outline-none">
+              </div>
+              <div>
+                <label class="block text-xs font-bold text-stone-700 mb-1">生育ステージ</label>
+                <select id="growth-stage" class="w-full px-3.5 py-2.5 rounded-xl border border-stone-300 text-sm bg-white focus:ring-2 focus:ring-agri-500 outline-none">
+                  <option value="播種・育苗">🌱 播種・育苗</option>
+                  <option value="定植">🪴 定植</option>
+                  <option value="栄養成長期" selected>🌿 栄養成長期（葉・茎の成長）</option>
+                  <option value="開花・着果">🌼 開花・着果</option>
+                  <option value="追肥・管理">💧 追肥・剪定・防除</option>
+                  <option value="収穫">🍅 収穫</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-3 gap-2.5">
+              <div>
+                <label class="block text-[11px] font-bold text-stone-700 mb-1">草丈 (cm)</label>
+                <input type="number" id="growth-height" step="0.1" min="0" placeholder="例：45.5" class="w-full px-3 py-2 rounded-xl border border-stone-300 text-sm outline-none">
+              </div>
+              <div>
+                <label class="block text-[11px] font-bold text-stone-700 mb-1">葉数・段数</label>
+                <input type="text" id="growth-leaves" placeholder="例：本葉8枚" class="w-full px-3 py-2 rounded-xl border border-stone-300 text-sm outline-none">
+              </div>
+              <div>
+                <label class="block text-[11px] font-bold text-stone-700 mb-1">天候</label>
+                <select id="growth-weather" class="w-full px-2.5 py-2 rounded-xl border border-stone-300 text-sm bg-white outline-none">
+                  <option value="☀️ 晴れ">☀️ 晴れ</option>
+                  <option value="⛅ 曇り">⛅ 曇り</option>
+                  <option value="☔ 雨">☔ 雨</option>
+                  <option value="💨 強風">💨 強風</option>
+                </select>
+              </div>
+            </div>
+
+            <div>
+              <label class="block text-xs font-bold text-stone-700 mb-1">観察メモ・作業内容 <span class="text-red-500">*</span></label>
+              <textarea id="growth-notes" rows="3" required placeholder="例：第1花房の開花を確認。わき芽かきを行い、追肥として液肥を500倍希釈で潅水した。" class="w-full px-3.5 py-2.5 rounded-xl border border-stone-300 text-sm focus:ring-2 focus:ring-agri-500 outline-none"></textarea>
+            </div>
+
+            <!-- Optional Photo Upload (Compressed Client-Side for Firestore) -->
+            <div>
+              <label class="block text-xs font-bold text-stone-700 mb-1">作物の写真（任意・自動圧縮してクラウド保存）</label>
+              <div class="flex items-center gap-3">
+                <label class="cursor-pointer flex items-center gap-2 px-4 py-2 bg-stone-100 hover:bg-stone-200 text-stone-700 rounded-xl text-xs font-bold border border-stone-300 transition">
+                  <i class="fa-solid fa-camera"></i>
+                  <span>写真を選択</span>
+                  <input type="file" id="growth-photo-input" accept="image/*" onchange="handlePhotoSelect(event)" class="hidden">
+                </label>
+                <button type="button" id="clear-photo-btn" onclick="clearSelectedPhoto()" class="hidden text-xs text-red-600 hover:underline">
+                  写真を削除
+                </button>
+              </div>
+              <div id="photo-preview-wrapper" class="hidden mt-3 relative w-full max-w-[200px] rounded-xl overflow-hidden border border-stone-200">
+                <img id="growth-photo-preview" src="" alt="プレビュー" class="w-full h-32 object-cover">
+              </div>
+            </div>
+
+            <button type="submit" id="save-growth-btn" class="w-full py-3.5 px-6 bg-agri-600 hover:bg-agri-700 text-white font-bold rounded-xl shadow-md transition flex items-center justify-center gap-2 active:scale-[0.99]">
+              <i class="fa-solid fa-cloud-arrow-up"></i>
+              <span>成長記録をクラウドに保存</span>
+            </button>
+          </form>
+        </div>
+
+        <!-- Growth Timeline List (7 cols) -->
+        <div class="lg:col-span-7 bg-white rounded-2xl shadow-xs border border-stone-200 p-5 sm:p-6">
+          <div class="flex flex-wrap items-center justify-between gap-3 mb-5 pb-3 border-b border-stone-100">
+            <div>
+              <h3 class="font-bold text-lg text-stone-800">成長タイムライン</h3>
+              <p class="text-xs text-stone-500">作物ごとの生育履歴・写真ログ</p>
+            </div>
+            <div class="flex items-center gap-2">
+              <select id="growth-filter-crop" onchange="renderGrowthLogs()" class="px-3 py-2 bg-stone-50 border border-stone-200 rounded-xl text-xs font-medium text-stone-700 outline-none">
+                <option value="ALL">すべての作物</option>
+              </select>
+            </div>
+          </div>
+
+          <div id="growth-logs-list" class="space-y-4">
+            <!-- Dynamically populated -->
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========================================== -->
+    <!-- TAB 3: GITHUB PAGES & FIREBASE SETUP GUIDE -->
+    <!-- ========================================== -->
+    <section id="tab-guide" class="hidden space-y-6">
+      <div class="bg-white rounded-2xl shadow-xs border border-stone-200 p-6 sm:p-8 max-w-4xl mx-auto">
+        <div class="flex items-center gap-3 mb-6 pb-4 border-b border-stone-100">
+          <div class="w-12 h-12 rounded-2xl bg-stone-900 text-white flex items-center justify-center text-2xl">
+            <i class="fa-brands fa-github"></i>
+          </div>
+          <div>
+            <h2 class="text-xl sm:text-2xl font-bold text-stone-900">GitHub Pages 公開 &amp; Firebase 連携手順</h2>
+            <p class="text-xs sm:text-sm text-stone-500">この単一HTMLファイルをそのままGitHubにアップロードして公開できます</p>
+          </div>
+        </div>
+
+        <div class="space-y-6 text-sm text-stone-700 leading-relaxed">
+          <!-- Step 1 -->
+          <div class="p-5 rounded-2xl bg-stone-50 border border-stone-200">
+            <div class="flex items-center gap-2.5 font-bold text-base text-agri-800 mb-2">
+              <span class="w-6 h-6 rounded-full bg-agri-600 text-white text-xs flex items-center justify-center">1</span>
+              <span>Firebase プロジェクトの作成と設定</span>
+            </div>
+            <ol class="list-decimal list-inside space-y-1.5 text-stone-600 ml-1">
+              <li><a href="https://console.firebase.google.com/" target="_blank" rel="noopener" class="text-agri-700 font-bold underline">Firebase Console</a> で新規プロジェクトを作成します。</li>
+              <li><strong>Authentication（認証）</strong> &gt; 「始める」 &gt; ログイン方法から <strong>Google</strong> を有効にします。</li>
+              <li><strong>Firestore Database</strong> &gt; 「データベースを作成」（本番環境モードまたはテストモード）を選択します。</li>
+              <li>プロジェクト設定（歯車アイコン） &gt; 「マイアプリ」 &gt; <strong>ウェブアプリ（&lt;/&gt;）</strong> を登録し、表示される <code class="bg-white px-1.5 py-0.5 rounded border text-xs font-mono">firebaseConfig</code> をコピーします。</li>
+            </ol>
+          </div>
+
+          <!-- Step 2 -->
+          <div class="p-5 rounded-2xl bg-stone-50 border border-stone-200">
+            <div class="flex items-center gap-2.5 font-bold text-base text-agri-800 mb-2">
+              <span class="w-6 h-6 rounded-full bg-agri-600 text-white text-xs flex items-center justify-center">2</span>
+              <span>Firestore セキュリティルールの設定（ユーザーごとのデータ保護）</span>
+            </div>
+            <p class="text-xs text-stone-600 mb-3">
+              Firebase Console の <strong>Firestore Database &gt; ルール</strong> に以下のルールを貼り付けて「公開」してください。これにより、ログインした本人だけが自分のデータを読書きできるようになります。
+            </p>
+            <div class="relative">
+              <pre id="firestore-rules-code" class="bg-stone-900 text-emerald-300 p-4 rounded-xl text-xs font-mono overflow-x-auto">rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /users/{userId}/{document=**} {
+      allow read, write: if request.auth != null && request.auth.uid == userId;
     }
+  }
+}</pre>
+              <button onclick="copyText('firestore-rules-code')" class="absolute top-2.5 right-2.5 px-3 py-1.5 bg-white/15 hover:bg-white/25 text-white text-xs rounded-lg transition">
+                <i class="fa-regular fa-copy mr-1"></i>コピー
+              </button>
+            </div>
+          </div>
 
-    window.loadHistoryItemToCalc = function(inputsObj) {
-      playSfx('select');
-      userFertilizerInputs = { ...inputsObj };
-      initFertilizerInputsUI();
-      recalculateFertilizer();
-      switchTab('calc');
-      alertDQ("選択した配合データを復元しました！");
+          <!-- Step 3 -->
+          <div class="p-5 rounded-2xl bg-stone-50 border border-stone-200">
+            <div class="flex items-center gap-2.5 font-bold text-base text-agri-800 mb-2">
+              <span class="w-6 h-6 rounded-full bg-agri-600 text-white text-xs flex items-center justify-center">3</span>
+              <span>GitHub Pages への公開と承認済みドメインの追加</span>
+            </div>
+            <ol class="list-decimal list-inside space-y-1.5 text-stone-600 ml-1">
+              <li>このHTMLコードを <code class="bg-white px-1.5 py-0.5 rounded border text-xs font-mono">index.html</code> という名前で保存し、コード内の <code class="bg-white px-1.5 py-0.5 rounded border text-xs font-mono">DEFAULT_FIREBASE_CONFIG</code> にご自身の <code class="bg-white px-1.5 py-0.5 rounded border text-xs font-mono">firebaseConfig</code> を貼り付けます（または画面右上の「Firebase設定」ボタンから設定することも可能です）。</li>
+              <li>GitHubで新規リポジトリを作成し、<code class="bg-white px-1.5 py-0.5 rounded border text-xs font-mono">index.html</code> をアップロードします。</li>
+              <li>リポジトリの <strong>Settings &gt; Pages</strong> から Branch を <code class="bg-white px-1.5 py-0.5 rounded border text-xs font-mono">main</code> に設定して保存すると、<code class="bg-white px-1.5 py-0.5 rounded border text-xs font-mono">https://ユーザー名.github.io/リポジトリ名/</code> のURLが発行されます。</li>
+              <li><strong>【重要】</strong> Firebase Console の <strong>Authentication &gt; 設定 &gt; 承認済みドメイン</strong> に、発行された <code class="bg-white px-1.5 py-0.5 rounded border text-xs font-mono">ユーザー名.github.io</code> を追加すると、Googleログインが有効になります！</li>
+            </ol>
+          </div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Footer -->
+  <footer class="bg-white border-t border-stone-200 py-5 mt-12">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-stone-500">
+      <div class="flex items-center gap-2">
+        <i class="fa-solid fa-seedling text-agri-600"></i>
+        <span class="font-bold text-stone-700">AgriLog</span>
+        <span>- 肥料計算 &amp; 作物成長記録クラウド</span>
+      </div>
+      <div id="connection-status-text" class="flex items-center gap-1.5">
+        <span class="w-2 h-2 rounded-full bg-amber-400"></span>
+        <span>Firebase 接続待機中</span>
+      </div>
+    </div>
+  </footer>
+
+  <!-- Firebase SDK & Application Logic -->
+  <script type="module">
+    import { initializeApp, getApps, deleteApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+    import {
+      getAuth,
+      GoogleAuthProvider,
+      signInWithPopup,
+      signOut,
+      onAuthStateChanged
+    } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+    import {
+      getFirestore,
+      collection,
+      addDoc,
+      deleteDoc,
+      doc,
+      onSnapshot,
+      serverTimestamp
+    } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+    /**
+     * =========================================================================
+     * GitHub Pages 公開用設定エリア
+     * ご自身の Firebase プロジェクトの firebaseConfig を以下に貼り付けると、
+     * GitHub Pages に公開した際、訪問者が設定不要ですぐにGoogleログインできます。
+     * =========================================================================
+     */
+    const DEFAULT_FIREBASE_CONFIG = {
+      apiKey: "",
+      authDomain: "",
+      projectId: "",
+      storageBucket: "",
+      messagingSenderId: "",
+      appId: ""
     };
 
-    window.exportCurrentCalcCSV = function() {
-      playSfx('select');
-      let csvContent = "data:text/csv;charset=utf-8,肥料名,投入量(kg)\n";
-      FERTILIZER_DATABASE.forEach(fert => {
-        const qty = userFertilizerInputs[fert.id] || 0;
-        csvContent += `${fert.name},${qty}\n`;
-      });
+    // Global State
+    let app = null;
+    let auth = null;
+    let db = null;
+    let currentUser = null;
+    let unsubFert = null;
+    let unsubGrowth = null;
+    let fertilizerRecords = [];
+    let growthLogs = [];
+    let selectedPhotoBase64 = "";
 
-      const encodedUri = encodeURI(csvContent);
-      const link = document.createElement("a");
-      link.setAttribute("href", encodedUri);
-      link.setAttribute("download", "fertilizer_plan.csv");
-      document.body.appendChild(link);
-      link.click();
-      document.body.removeChild(link);
-    };
-
-    /* ------------------------------------------------------------------
-       6. GLOBAL LEADERBOARD & REALTIME FIRESTORE SYNC
-       ------------------------------------------------------------------ */
-    let currentLeaderboardCategory = 'stage';
-    let localLeaderboardData = [];
-
-    function setLeaderboardCategory(cat) {
-      playSfx('select');
-      currentLeaderboardCategory = cat;
-      ['stage', 'level', 'kills', 'gold'].forEach(c => {
-        const btn = document.getElementById(`cat-${c}`);
-        if (btn) {
-          if (c === cat) {
-            btn.className = "dq-btn px-3 py-1.5 border border-white bg-yellow-900 text-yellow-300 font-bold";
-          } else {
-            btn.className = "dq-btn px-3 py-1.5 border border-white/40 bg-gray-900 text-gray-300";
-          }
+    // Resolve Firebase Config (Canvas env -> LocalStorage custom -> Hardcoded default)
+    function resolveFirebaseConfig() {
+      // 1. Check Canvas / Host injected config
+      if (typeof __firebase_config !== "undefined" && __firebase_config) {
+        try {
+          const parsed = typeof __firebase_config === "string" ? JSON.parse(__firebase_config) : __firebase_config;
+          if (parsed && parsed.apiKey) return { config: parsed, source: "environment" };
+        } catch (e) {
+          console.warn("Failed to parse __firebase_config:", e);
         }
-      });
-      renderLeaderboardUI();
-    }
-
-    async function saveAndRefreshLeaderboard(showNotice = false) {
-      if (!window.currentUser) return;
-      
-      const nameVal = document.getElementById('rankUserNameInput').value.trim() || '農家勇者';
-      const titleVal = document.getElementById('rankUserTitleInput').value;
-      const msgVal = document.getElementById('rankUserMsgInput').value.trim() || '肥料計算で豊作を目指す！';
-
-      const userProfileData = {
-        uid: window.currentUser.uid,
-        name: nameVal,
-        title: titleVal,
-        msg: msgVal,
-        stage: RPG_STATE.maxStage,
-        level: RPG_STATE.level,
-        kills: RPG_STATE.kills,
-        gold: RPG_STATE.gold,
-        updatedAt: new Date().toISOString()
-      };
-
+      }
+      // 2. Check User-saved config in localStorage (for GitHub Pages customization)
       try {
-        const docRef = window.doc(window.db, 'artifacts', window.appId, 'public', 'data', 'leaderboard', window.currentUser.uid);
-        await window.setDoc(docRef, userProfileData);
-        if (showNotice) alertDQ("🏆 あなたのスコアを世界勇者番付に登録・更新しました！");
+        const saved = localStorage.getItem("agrilog_firebase_config");
+        if (saved) {
+          const parsed = JSON.parse(saved);
+          if (parsed && parsed.apiKey) return { config: parsed, source: "custom" };
+        }
       } catch (e) {
-        console.error("Error saving leaderboard score", e);
+        console.warn("Failed to read localStorage config:", e);
       }
+      // 3. Check Hardcoded DEFAULT_FIREBASE_CONFIG
+      if (DEFAULT_FIREBASE_CONFIG && DEFAULT_FIREBASE_CONFIG.apiKey) {
+        return { config: DEFAULT_FIREBASE_CONFIG, source: "default" };
+      }
+      return null;
     }
 
-    function setupLeaderboardRealtimeListener() {
-      try {
-        const colRef = window.collection(window.db, 'artifacts', window.appId, 'public', 'data', 'leaderboard');
-        window.onSnapshot(colRef, (snapshot) => {
-          const list = [];
-          snapshot.forEach(docSnap => {
-            list.push(docSnap.data());
-          });
-          localLeaderboardData = list;
-          renderLeaderboardUI();
-        }, (err) => {
-          console.warn("Leaderboard snapshot error", err);
-        });
-      } catch (err) {
-        console.error("Leaderboard setup failed", err);
-      }
-    }
+    // Initialize Firebase
+    async function initFirebase() {
+      const resolved = resolveFirebaseConfig();
+      const statusEl = document.getElementById("connection-status-text");
+      const authLoadingEl = document.getElementById("auth-loading");
+      const authLoggedOutEl = document.getElementById("auth-logged-out");
+      const loginBannerEl = document.getElementById("login-hero-banner");
+      const domainWarningEl = document.getElementById("auth-domain-warning");
 
-    function renderLeaderboardUI() {
-      const container = document.getElementById('leaderboardList');
-      if (!container) return;
-
-      if (!localLeaderboardData || localLeaderboardData.length === 0) {
-        container.innerHTML = '<div class="text-center py-6 text-gray-400 text-xs">現在登録されている勇者データはありません。スコアを更新してください！</div>';
+      if (!resolved) {
+        authLoadingEl.classList.add("hidden");
+        authLoggedOutEl.classList.remove("hidden");
+        loginBannerEl.classList.remove("hidden");
+        domainWarningEl.classList.remove("hidden");
+        statusEl.innerHTML = `<span class="w-2 h-2 rounded-full bg-red-500"></span><span>Firebase未設定（右上の「Firebase設定」から設定してください）</span>`;
+        renderEmptyStates(false);
         return;
       }
 
-      // Sort data dynamically by chosen category
-      const sorted = [...localLeaderboardData].sort((a, b) => {
-        const key = currentLeaderboardCategory;
-        return (b[key] || 0) - (a[key] || 0);
-      });
-
-      document.getElementById('leaderboardTotalCount').innerText = `表示件数: ${sorted.length}名`;
-
-      // Estimate My Rank
-      if (window.currentUser) {
-        const myIndex = sorted.findIndex(item => item.uid === window.currentUser.uid);
-        const rankText = myIndex >= 0 ? `第 ${myIndex + 1} 位` : '未登録';
-        const el = document.getElementById('myEstimatedRankDisplay');
-        if (el) el.innerText = rankText;
-      }
-
-      container.innerHTML = '';
-      sorted.forEach((item, idx) => {
-        const rank = idx + 1;
-        let windowClass = "dq-window p-3";
-        let rankBadge = `<span class="font-bold text-gray-300">#${rank}</span>`;
-
-        if (rank === 1) {
-          windowClass = "dq-window-gold p-3";
-          rankBadge = `<span class="text-yellow-400 font-bold text-base">🥇 1位</span>`;
-        } else if (rank === 2) {
-          windowClass = "dq-window-silver p-3";
-          rankBadge = `<span class="text-slate-300 font-bold text-base">🥈 2位</span>`;
-        } else if (rank === 3) {
-          windowClass = "dq-window-bronze p-3";
-          rankBadge = `<span class="text-amber-600 font-bold text-base">🥉 3位</span>`;
+      try {
+        // Clean up existing apps if re-initializing
+        const existingApps = getApps();
+        for (const existingApp of existingApps) {
+          await deleteApp(existingApp);
         }
 
-        const isMe = window.currentUser && item.uid === window.currentUser.uid;
-        if (isMe) windowClass += " ring-2 ring-yellow-400";
+        app = initializeApp(resolved.config);
+        auth = getAuth(app);
+        db = getFirestore(app);
 
-        const div = document.createElement('div');
-        div.className = `${windowClass} flex flex-wrap items-center justify-between gap-3 text-xs`;
-        div.innerHTML = `
-          <div class="flex items-center gap-3 min-w-[200px]">
-            <div class="w-12 text-center flex-shrink-0">${rankBadge}</div>
-            <div>
-              <div class="flex items-center gap-2">
-                <span class="font-bold text-yellow-300 text-sm">${escapeHtml(item.name || '勇者')}</span>
-                ${isMe ? '<span class="bg-yellow-400 text-black font-bold text-[9px] px-1 rounded">あなた</span>' : ''}
-              </div>
-              <div class="text-[10px] text-emerald-400 font-bold">${escapeHtml(item.title || '農家')}</div>
-              <div class="text-[10px] text-gray-300 italic mt-0.5">"${escapeHtml(item.msg || '……')}"</div>
-            </div>
-          </div>
+        statusEl.innerHTML = `<span class="w-2 h-2 rounded-full bg-emerald-500"></span><span>Firebase 接続済み (${resolved.config.projectId})</span>`;
 
-          <div class="grid grid-cols-4 gap-3 text-center bg-black/50 p-2 border border-white/20 flex-1 min-w-[240px]">
-            <div>
-              <div class="text-[9px] text-gray-400">最高階層</div>
-              <div class="font-bold text-yellow-300">${item.stage || 1} 階</div>
-            </div>
-            <div>
-              <div class="text-[9px] text-gray-400">レベル</div>
-              <div class="font-bold text-emerald-400">Lv.${item.level || 1}</div>
-            </div>
-            <div>
-              <div class="text-[9px] text-gray-400">魔物撃破</div>
-              <div class="font-bold text-cyan-400">${item.kills || 0} 匹</div>
-            </div>
-            <div>
-              <div class="text-[9px] text-gray-400">所持金</div>
-              <div class="font-bold text-yellow-400">${(item.gold || 0).toLocaleString()} G</div>
-            </div>
+        // Listen for Auth State Changes (Persists across page reloads automatically)
+        onAuthStateChanged(auth, (user) => {
+          authLoadingEl.classList.add("hidden");
+          currentUser = user;
+
+          if (user) {
+            // Logged in UI
+            authLoggedOutEl.classList.add("hidden");
+            loginBannerEl.classList.add("hidden");
+            const loggedInEl = document.getElementById("auth-logged-in");
+            loggedInEl.classList.remove("hidden");
+            loggedInEl.classList.add("flex");
+
+            document.getElementById("user-name").textContent = user.displayName || "農業ユーザー";
+            document.getElementById("user-email").textContent = user.email || "";
+            document.getElementById("user-avatar").src = user.photoURL || "https://placehold.co/64x64/428a57/ffffff?text=U";
+
+            // Subscribe to User's Firestore Collections
+            subscribeUserData(user.uid);
+          } else {
+            // Logged out UI
+            const loggedInEl = document.getElementById("auth-logged-in");
+            loggedInEl.classList.add("hidden");
+            loggedInEl.classList.remove("flex");
+            authLoggedOutEl.classList.remove("hidden");
+            loginBannerEl.classList.remove("hidden");
+
+            // Unsubscribe & clear state
+            if (unsubFert) { unsubFert(); unsubFert = null; }
+            if (unsubGrowth) { unsubGrowth(); unsubGrowth = null; }
+            fertilizerRecords = [];
+            growthLogs = [];
+            updateBadges();
+            renderEmptyStates(false);
+          }
+        });
+      } catch (err) {
+        console.error("Firebase init error:", err);
+        authLoadingEl.classList.add("hidden");
+        authLoggedOutEl.classList.remove("hidden");
+        loginBannerEl.classList.remove("hidden");
+        statusEl.innerHTML = `<span class="w-2 h-2 rounded-full bg-red-500"></span><span>Firebase 初期化エラー</span>`;
+        showToast("Firebaseの初期化に失敗しました。設定を確認してください。", "error");
+      }
+    }
+
+    // Subscribe to Firestore Data for Logged-in User
+    function subscribeUserData(uid) {
+      if (!db || !uid) return;
+
+      // 1. Fertilizer Records: users/{uid}/fertilizer_records
+      const fertColRef = collection(db, "users", uid, "fertilizer_records");
+      if (unsubFert) unsubFert();
+      unsubFert = onSnapshot(
+        fertColRef,
+        (snapshot) => {
+          const items = [];
+          snapshot.forEach((docSnap) => {
+            items.push({ id: docSnap.id, ...docSnap.data() });
+          });
+          // Sort descending by date / createdAt in memory (avoids index issues)
+          items.sort((a, b) => {
+            const tA = a.createdAt?.toMillis ? a.createdAt.toMillis() : new Date(a.date || 0).getTime();
+            const tB = b.createdAt?.toMillis ? b.createdAt.toMillis() : new Date(b.date || 0).getTime();
+            return tB - tA;
+          });
+          fertilizerRecords = items;
+          updateBadges();
+          renderFertilizerHistory();
+        },
+        (error) => {
+          console.error("Firestore fertilizer read error:", error);
+          showToast("肥料データの読み込みに失敗しました。Firestoreのルールを確認してください。", "error");
+        }
+      );
+
+      // 2. Crop Growth Logs: users/{uid}/growth_logs
+      const growthColRef = collection(db, "users", uid, "growth_logs");
+      if (unsubGrowth) unsubGrowth();
+      unsubGrowth = onSnapshot(
+        growthColRef,
+        (snapshot) => {
+          const items = [];
+          snapshot.forEach((docSnap) => {
+            items.push({ id: docSnap.id, ...docSnap.data() });
+          });
+          items.sort((a, b) => {
+            const dateCmp = (b.date || "").localeCompare(a.date || "");
+            if (dateCmp !== 0) return dateCmp;
+            const tA = a.createdAt?.toMillis ? a.createdAt.toMillis() : 0;
+            const tB = b.createdAt?.toMillis ? b.createdAt.toMillis() : 0;
+            return tB - tA;
+          });
+          growthLogs = items;
+          updateBadges();
+          updateCropFilterOptions();
+          renderGrowthLogs();
+        },
+        (error) => {
+          console.error("Firestore growth read error:", error);
+          showToast("成長記録の読み込みに失敗しました。Firestoreのルールを確認してください。", "error");
+        }
+      );
+    }
+
+    // Google Sign-In
+    window.signInWithGoogle = async function () {
+      if (!auth) {
+        openConfigModal();
+        showToast("先にFirebaseプロジェクト設定を入力してください。", "warning");
+        return;
+      }
+      try {
+        const provider = new GoogleAuthProvider();
+        provider.setCustomParameters({ prompt: "select_account" });
+        await signInWithPopup(auth, provider);
+        showToast("Googleアカウントでログインしました！", "success");
+      } catch (err) {
+        console.error("Google Sign-In Error:", err);
+        if (err.code === "auth/unauthorized-domain") {
+          showToast("このドメインはFirebaseの「承認済みドメイン」に登録されていません。公開手順タブをご確認ください。", "error");
+          switchTab("guide");
+        } else if (err.code === "auth/popup-closed-by-user") {
+          showToast("ログインがキャンセルされました。", "info");
+        } else {
+          showToast(`ログインエラー: ${err.message}`, "error");
+        }
+      }
+    };
+
+    // Sign Out
+    window.signOutUser = async function () {
+      if (!auth) return;
+      try {
+        await signOut(auth);
+        showToast("ログアウトしました。", "info");
+      } catch (err) {
+        console.error("Sign out error:", err);
+        showToast("ログアウト中にエラーが発生しました。", "error");
+      }
+    };
+
+    // =========================================================================
+    // FERTILIZER CALCULATOR LOGIC & FIRESTORE SAVE
+    // =========================================================================
+    window.calculateFertilizer = function () {
+      const areaVal = parseFloat(document.getElementById("fert-area").value) || 0;
+      const areaUnit = document.getElementById("fert-area-unit").value;
+
+      // Convert area to m2
+      let areaM2 = areaVal;
+      if (areaUnit === "a") areaM2 = areaVal * 100;
+      if (areaUnit === "10a") areaM2 = areaVal * 1000;
+
+      const area10aRatio = areaM2 / 1000; // Ratio relative to 10a (1000m2)
+      document.getElementById("area-conversion-hint").textContent =
+        `換算面積: ${areaM2.toLocaleString()} ㎡（${(areaM2 / 1000).toFixed(3)} 反 / 10a）`;
+
+      // Target nutrient per 10a (kg)
+      const targetN10a = parseFloat(document.getElementById("target-n").value) || 0;
+      const targetP10a = parseFloat(document.getElementById("target-p").value) || 0;
+      const targetK10a = parseFloat(document.getElementById("target-k").value) || 0;
+
+      // Target nutrient for actual area (kg)
+      const reqN = targetN10a * area10aRatio;
+      const reqP = targetP10a * area10aRatio;
+      const reqK = targetK10a * area10aRatio;
+
+      // Fertilizer grade (%)
+      const gradeN = parseFloat(document.getElementById("grade-n").value) || 0;
+      const gradeP = parseFloat(document.getElementById("grade-p").value) || 0;
+      const gradeK = parseFloat(document.getElementById("grade-k").value) || 0;
+
+      const basis = document.getElementById("fert-basis").value;
+      const basisLabels = { N: "窒素 (N) 基準", P: "リン酸 (P) 基準", K: "カリウム (K) 基準" };
+      document.getElementById("calc-basis-badge").textContent = basisLabels[basis];
+
+      let totalFertilizerKg = 0;
+      if (basis === "N" && gradeN > 0) {
+        totalFertilizerKg = reqN / (gradeN / 100);
+      } else if (basis === "P" && gradeP > 0) {
+        totalFertilizerKg = reqP / (gradeP / 100);
+      } else if (basis === "K" && gradeK > 0) {
+        totalFertilizerKg = reqK / (gradeK / 100);
+      }
+
+      // Actual supplied nutrients (kg)
+      const actualN = totalFertilizerKg * (gradeN / 100);
+      const actualP = totalFertilizerKg * (gradeP / 100);
+      const actualK = totalFertilizerKg * (gradeK / 100);
+
+      // Bags & Cost
+      const bagWeight = parseFloat(document.getElementById("bag-weight").value) || 20;
+      const bagPrice = parseFloat(document.getElementById("bag-price").value) || 0;
+      const bagsNeeded = bagWeight > 0 ? totalFertilizerKg / bagWeight : 0;
+      const estimatedCost = bagPrice > 0 ? Math.round(bagsNeeded * bagPrice) : 0;
+
+      // Update UI
+      const perM2Grams = areaM2 > 0 ? (totalFertilizerKg * 1000) / areaM2 : 0;
+      document.getElementById("res-total-kg").textContent = totalFertilizerKg.toFixed(2);
+      document.getElementById("res-total-g").textContent =
+        `（${Math.round(totalFertilizerKg * 1000).toLocaleString()} g / 1㎡あたり ${perM2Grams.toFixed(1)} g）`;
+
+      document.getElementById("res-actual-n").textContent = `${actualN.toFixed(2)} kg`;
+      document.getElementById("res-target-n").textContent = `目標: ${reqN.toFixed(2)}kg`;
+
+      document.getElementById("res-actual-p").textContent = `${actualP.toFixed(2)} kg`;
+      document.getElementById("res-target-p").textContent = `目標: ${reqP.toFixed(2)}kg`;
+
+      document.getElementById("res-actual-k").textContent = `${actualK.toFixed(2)} kg`;
+      document.getElementById("res-target-k").textContent = `目標: ${reqK.toFixed(2)}kg`;
+
+      document.getElementById("res-bags").textContent = `${bagsNeeded.toFixed(2)} 袋 (${bagWeight}kg袋)`;
+      document.getElementById("res-cost").textContent = estimatedCost > 0 ? `${estimatedCost.toLocaleString()} 円` : "- 円";
+
+      return {
+        areaM2,
+        areaDisplay: `${areaVal}${areaUnit === "m2" ? "㎡" : areaUnit}`,
+        targetN10a,
+        targetP10a,
+        targetK10a,
+        gradeN,
+        gradeP,
+        gradeK,
+        basis,
+        totalFertilizerKg: Number(totalFertilizerKg.toFixed(2)),
+        actualN: Number(actualN.toFixed(2)),
+        actualP: Number(actualP.toFixed(2)),
+        actualK: Number(actualK.toFixed(2)),
+        bagsNeeded: Number(bagsNeeded.toFixed(2)),
+        estimatedCost
+      };
+    };
+
+    window.applyCropPreset = function () {
+      const val = document.getElementById("fert-preset-crop").value;
+      if (!val) return;
+      const [n, p, k] = val.split(",");
+      document.getElementById("target-n").value = n;
+      document.getElementById("target-p").value = p;
+      document.getElementById("target-k").value = k;
+      calculateFertilizer();
+    };
+
+    window.setFertGrade = function (name, n, p, k) {
+      document.getElementById("fert-name").value = name;
+      document.getElementById("grade-n").value = n;
+      document.getElementById("grade-p").value = p;
+      document.getElementById("grade-k").value = k;
+      calculateFertilizer();
+    };
+
+    window.resetFertForm = function () {
+      document.getElementById("fertilizer-form").reset();
+      document.getElementById("fert-date").value = getTodayStr();
+      calculateFertilizer();
+    };
+
+    window.handleSaveFertilizer = async function (e) {
+      e.preventDefault();
+      if (!currentUser || !db) {
+        showToast("保存するにはGoogleアカウントでログインしてください。", "warning");
+        return;
+      }
+
+      const cropName = document.getElementById("fert-crop").value.trim();
+      const dateStr = document.getElementById("fert-date").value || getTodayStr();
+      const fertName = document.getElementById("fert-name").value.trim() || "配合肥料";
+      const memo = document.getElementById("fert-memo").value.trim();
+      const calc = calculateFertilizer();
+
+      const btn = document.getElementById("save-fert-btn");
+      btn.disabled = true;
+      btn.innerHTML = `<i class="fa-solid fa-circle-notch fa-spin"></i><span>保存中...</span>`;
+
+      try {
+        const colRef = collection(db, "users", currentUser.uid, "fertilizer_records");
+        await addDoc(colRef, {
+          cropName,
+          date: dateStr,
+          fertName,
+          memo,
+          ...calc,
+          createdAt: serverTimestamp()
+        });
+        showToast("施肥計算データをクラウドに保存しました！", "success");
+        document.getElementById("fert-memo").value = "";
+      } catch (err) {
+        console.error("Error saving fertilizer record:", err);
+        showToast(`保存エラー: ${err.message}`, "error");
+      } finally {
+        btn.disabled = false;
+        btn.innerHTML = `<i class="fa-solid fa-cloud-arrow-up"></i><span>計算結果をクラウドに保存</span>`;
+      }
+    };
+
+    window.renderFertilizerHistory = function () {
+      const container = document.getElementById("fert-history-list");
+      if (!currentUser) {
+        renderEmptyStates(false);
+        return;
+      }
+
+      const keyword = (document.getElementById("fert-search")?.value || "").toLowerCase();
+      const filtered = fertilizerRecords.filter(
+        (r) =>
+          (r.cropName || "").toLowerCase().includes(keyword) ||
+          (r.fertName || "").toLowerCase().includes(keyword) ||
+          (r.memo || "").toLowerCase().includes(keyword)
+      );
+
+      if (filtered.length === 0) {
+        container.innerHTML = `
+          <div class="col-span-full py-10 text-center bg-stone-50 rounded-2xl border border-dashed border-stone-300">
+            <i class="fa-solid fa-seedling text-3xl text-stone-300 mb-2"></i>
+            <p class="text-sm font-medium text-stone-600">保存された肥料計算履歴はまだありません</p>
+            <p class="text-xs text-stone-400 mt-1">上のフォームから計算結果をクラウドに保存できます</p>
           </div>
         `;
-        container.appendChild(div);
+        return;
+      }
+
+      container.innerHTML = filtered
+        .map(
+          (item) => `
+          <div class="p-4 rounded-2xl border border-stone-200 bg-stone-50/60 hover:bg-white hover:shadow-sm transition flex flex-col justify-between gap-3">
+            <div>
+              <div class="flex items-start justify-between gap-2 mb-2">
+                <div>
+                  <span class="inline-block text-[11px] font-bold text-agri-700 bg-agri-100 px-2 py-0.5 rounded-md mb-1">
+                    ${escapeHtml(item.date || "")}
+                  </span>
+                  <h4 class="font-bold text-base text-stone-800">${escapeHtml(item.cropName)}</h4>
+                </div>
+                <button onclick="confirmDeleteItem('fertilizer_records', '${item.id}', '${escapeHtml(item.cropName)}')" title="削除" class="text-stone-400 hover:text-red-600 p-1.5 rounded-lg hover:bg-red-50 transition">
+                  <i class="fa-solid fa-trash-can text-sm"></i>
+                </button>
+              </div>
+
+              <div class="flex flex-wrap items-center gap-2 text-xs text-stone-600 mb-3">
+                <span class="bg-white px-2.5 py-1 rounded-lg border border-stone-200 font-medium">
+                  <i class="fa-solid fa-bag-shopping text-agri-600 mr-1"></i>${escapeHtml(item.fertName)} (${item.gradeN}-${item.gradeP}-${item.gradeK})
+                </span>
+                <span class="bg-white px-2.5 py-1 rounded-lg border border-stone-200">
+                  面積: <strong>${escapeHtml(item.areaDisplay || item.areaM2 + "㎡")}</strong>
+                </span>
+              </div>
+
+              <div class="bg-white rounded-xl p-3 border border-stone-200 grid grid-cols-4 gap-2 text-center">
+                <div class="border-r border-stone-100">
+                  <span class="block text-[10px] text-stone-400">必要総量</span>
+                  <span class="font-bold text-sm text-agri-700">${item.totalFertilizerKg} kg</span>
+                </div>
+                <div>
+                  <span class="block text-[10px] text-blue-600">N 成分</span>
+                  <span class="font-bold text-xs text-stone-700">${item.actualN} kg</span>
+                </div>
+                <div>
+                  <span class="block text-[10px] text-amber-600">P 成分</span>
+                  <span class="font-bold text-xs text-stone-700">${item.actualP} kg</span>
+                </div>
+                <div>
+                  <span class="block text-[10px] text-purple-600">K 成分</span>
+                  <span class="font-bold text-xs text-stone-700">${item.actualK} kg</span>
+                </div>
+              </div>
+            </div>
+
+            ${
+              item.memo
+                ? `<p class="text-xs text-stone-600 bg-soil-50 px-3 py-2 rounded-lg border border-soil-200"><i class="fa-regular fa-note-sticky mr-1.5 text-soil-700"></i>${escapeHtml(item.memo)}</p>`
+                : ""
+            }
+          </div>
+        `
+        )
+        .join("");
+    };
+
+    // =========================================================================
+    // CROP GROWTH LOG LOGIC & FIRESTORE SAVE
+    // =========================================================================
+    window.handlePhotoSelect = function (event) {
+      const file = event.target.files?.[0];
+      if (!file) return;
+
+      // Compress image via Canvas so it fits comfortably within Firestore's 1MB document limit
+      const reader = new FileReader();
+      reader.onload = function (e) {
+        const img = new Image();
+        img.onload = function () {
+          const canvas = document.createElement("canvas");
+          const MAX_WIDTH = 720;
+          const MAX_HEIGHT = 720;
+          let width = img.width;
+          let height = img.height;
+
+          if (width > height) {
+            if (width > MAX_WIDTH) {
+              height = Math.round((height * MAX_WIDTH) / width);
+              width = MAX_WIDTH;
+            }
+          } else {
+            if (height > MAX_HEIGHT) {
+              width = Math.round((width * MAX_HEIGHT) / height);
+              height = MAX_HEIGHT;
+            }
+          }
+
+          canvas.width = width;
+          canvas.height = height;
+          const ctx = canvas.getContext("2d");
+          ctx.drawImage(img, 0, 0, width, height);
+
+          selectedPhotoBase64 = canvas.toDataURL("image/jpeg", 0.72);
+          document.getElementById("growth-photo-preview").src = selectedPhotoBase64;
+          document.getElementById("photo-preview-wrapper").classList.remove("hidden");
+          document.getElementById("clear-photo-btn").classList.remove("hidden");
+        };
+        img.src = e.target.result;
+      };
+      reader.readAsDataURL(file);
+    };
+
+    window.clearSelectedPhoto = function () {
+      selectedPhotoBase64 = "";
+      document.getElementById("growth-photo-input").value = "";
+      document.getElementById("photo-preview-wrapper").classList.add("hidden");
+      document.getElementById("clear-photo-btn").classList.add("hidden");
+    };
+
+    window.handleSaveGrowthLog = async function (e) {
+      e.preventDefault();
+      if (!currentUser || !db) {
+        showToast("記録を保存するにはGoogleアカウントでログインしてください。", "warning");
+        return;
+      }
+
+      const cropName = document.getElementById("growth-crop").value.trim();
+      const variety = document.getElementById("growth-variety").value.trim();
+      const dateStr = document.getElementById("growth-date").value || getTodayStr();
+      const stage = document.getElementById("growth-stage").value;
+      const height = document.getElementById("growth-height").value;
+      const leaves = document.getElementById("growth-leaves").value.trim();
+      const weather = document.getElementById("growth-weather").value;
+      const notes = document.getElementById("growth-notes").value.trim();
+
+      const btn = document.getElementById("save-growth-btn");
+      btn.disabled = true;
+      btn.innerHTML = `<i class="fa-solid fa-circle-notch fa-spin"></i><span>保存中...</span>`;
+
+      try {
+        const colRef = collection(db, "users", currentUser.uid, "growth_logs");
+        await addDoc(colRef, {
+          cropName,
+          variety,
+          date: dateStr,
+          stage,
+          height: height ? parseFloat(height) : null,
+          leaves,
+          weather,
+          notes,
+          photoData: selectedPhotoBase64 || null,
+          createdAt: serverTimestamp()
+        });
+        showToast("作物の成長記録をクラウドに保存しました！", "success");
+        document.getElementById("growth-notes").value = "";
+        document.getElementById("growth-height").value = "";
+        document.getElementById("growth-leaves").value = "";
+        clearSelectedPhoto();
+      } catch (err) {
+        console.error("Error saving growth log:", err);
+        showToast(`保存エラー: ${err.message}`, "error");
+      } finally {
+        btn.disabled = false;
+        btn.innerHTML = `<i class="fa-solid fa-cloud-arrow-up"></i><span>成長記録をクラウドに保存</span>`;
+      }
+    };
+
+    function updateCropFilterOptions() {
+      const select = document.getElementById("growth-filter-crop");
+      const currentVal = select.value;
+      const crops = [...new Set(growthLogs.map((l) => l.cropName).filter(Boolean))];
+      select.innerHTML =
+        `<option value="ALL">すべての作物 (${growthLogs.length})</option>` +
+        crops.map((c) => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join("");
+      if (crops.includes(currentVal)) {
+        select.value = currentVal;
+      }
+    }
+
+    window.renderGrowthLogs = function () {
+      const container = document.getElementById("growth-logs-list");
+      if (!currentUser) {
+        renderEmptyStates(false);
+        return;
+      }
+
+      const filterCrop = document.getElementById("growth-filter-crop").value;
+      const filtered =
+        filterCrop === "ALL" ? growthLogs : growthLogs.filter((l) => l.cropName === filterCrop);
+
+      if (filtered.length === 0) {
+        container.innerHTML = `
+          <div class="py-12 text-center bg-stone-50 rounded-2xl border border-dashed border-stone-300">
+            <i class="fa-solid fa-leaf text-3xl text-stone-300 mb-2"></i>
+            <p class="text-sm font-medium text-stone-600">成長記録はまだ登録されていません</p>
+            <p class="text-xs text-stone-400 mt-1">左のフォームから日々の観察記録や写真を残しましょう</p>
+          </div>
+        `;
+        return;
+      }
+
+      container.innerHTML = filtered
+        .map(
+          (log) => `
+          <div class="p-4 sm:p-5 rounded-2xl border border-stone-200 bg-white hover:border-agri-300 transition shadow-2xs">
+            <div class="flex items-start justify-between gap-2 mb-2.5">
+              <div class="flex flex-wrap items-center gap-2">
+                <span class="px-2.5 py-1 rounded-lg bg-agri-600 text-white text-xs font-bold">
+                  ${escapeHtml(log.date)}
+                </span>
+                <span class="px-2.5 py-1 rounded-lg bg-agri-50 text-agri-800 border border-agri-200 text-xs font-bold">
+                  ${escapeHtml(log.stage || "観察")}
+                </span>
+                <span class="text-xs text-stone-500">${escapeHtml(log.weather || "")}</span>
+              </div>
+              <button onclick="confirmDeleteItem('growth_logs', '${log.id}', '${escapeHtml(log.cropName)}の記録')" title="削除" class="text-stone-400 hover:text-red-600 p-1.5 rounded-lg hover:bg-red-50 transition">
+                <i class="fa-solid fa-trash-can text-sm"></i>
+              </button>
+            </div>
+
+            <div class="mb-2">
+              <h4 class="font-bold text-base text-stone-900">
+                ${escapeHtml(log.cropName)}
+                ${log.variety ? `<span class="text-xs font-normal text-stone-500 ml-1.5">（品種: ${escapeHtml(log.variety)}）</span>` : ""}
+              </h4>
+            </div>
+
+            ${
+              log.height || log.leaves
+                ? `<div class="flex flex-wrap gap-2 mb-3">
+                    ${log.height ? `<span class="text-xs bg-stone-100 text-stone-700 px-2.5 py-1 rounded-lg font-medium"><i class="fa-solid fa-ruler-vertical text-agri-600 mr-1"></i>草丈: <strong>${log.height} cm</strong></span>` : ""}
+                    ${log.leaves ? `<span class="text-xs bg-stone-100 text-stone-700 px-2.5 py-1 rounded-lg font-medium"><i class="fa-solid fa-seedling text-agri-600 mr-1"></i>葉数・状態: <strong>${escapeHtml(log.leaves)}</strong></span>` : ""}
+                  </div>`
+                : ""
+            }
+
+            <p class="text-sm text-stone-700 whitespace-pre-line leading-relaxed bg-soil-50 p-3.5 rounded-xl border border-soil-200/80">
+              ${escapeHtml(log.notes)}
+            </p>
+
+            ${
+              log.photoData
+                ? `<div class="mt-3">
+                    <img src="${log.photoData}" alt="${escapeHtml(log.cropName)}" class="rounded-xl max-h-64 w-auto object-cover border border-stone-200 shadow-2xs">
+                  </div>`
+                : ""
+            }
+          </div>
+        `
+        )
+        .join("");
+    };
+
+    // =========================================================================
+    // DELETE CONFIRMATION & UI HELPERS
+    // =========================================================================
+    let pendingDelete = null;
+
+    window.confirmDeleteItem = function (collectionName, docId, label) {
+      pendingDelete = { collectionName, docId };
+      document.getElementById("confirm-title").textContent = "記録の削除";
+      document.getElementById("confirm-message").textContent = `「${label}」をクラウドから完全に削除しますか？この操作は取り消せません。`;
+      const modal = document.getElementById("confirm-modal");
+      modal.classList.remove("hidden");
+      modal.classList.add("flex");
+    };
+
+    document.getElementById("confirm-cancel-btn").addEventListener("click", () => {
+      pendingDelete = null;
+      const modal = document.getElementById("confirm-modal");
+      modal.classList.add("hidden");
+      modal.classList.remove("flex");
+    });
+
+    document.getElementById("confirm-ok-btn").addEventListener("click", async () => {
+      if (!pendingDelete || !currentUser || !db) return;
+      const { collectionName, docId } = pendingDelete;
+      pendingDelete = null;
+      const modal = document.getElementById("confirm-modal");
+      modal.classList.add("hidden");
+      modal.classList.remove("flex");
+
+      try {
+        await deleteDoc(doc(db, "users", currentUser.uid, collectionName, docId));
+        showToast("データを削除しました。", "info");
+      } catch (err) {
+        console.error("Delete error:", err);
+        showToast(`削除に失敗しました: ${err.message}`, "error");
+      }
+    });
+
+    function renderEmptyStates(isLoggedIn) {
+      if (!isLoggedIn) {
+        document.getElementById("fert-history-list").innerHTML = `
+          <div class="col-span-full py-10 text-center bg-stone-50 rounded-2xl border border-dashed border-stone-300">
+            <i class="fa-solid fa-lock text-2xl text-stone-400 mb-2"></i>
+            <p class="text-sm font-bold text-stone-700">Googleログインすると保存履歴が表示されます</p>
+            <p class="text-xs text-stone-500 mt-1">上の「Googleでログイン」ボタンからサインインしてください</p>
+          </div>
+        `;
+        document.getElementById("growth-logs-list").innerHTML = `
+          <div class="py-12 text-center bg-stone-50 rounded-2xl border border-dashed border-stone-300">
+            <i class="fa-solid fa-lock text-2xl text-stone-400 mb-2"></i>
+            <p class="text-sm font-bold text-stone-700">Googleログインすると作物の成長記録が表示されます</p>
+            <p class="text-xs text-stone-500 mt-1">再ログイン後もすべての記録と写真が復元されます</p>
+          </div>
+        `;
+      }
+    }
+
+    function updateBadges() {
+      document.getElementById("badge-fert-count").textContent = fertilizerRecords.length;
+      document.getElementById("badge-growth-count").textContent = growthLogs.length;
+    }
+
+    // Tab Navigation
+    window.switchTab = function (tabName) {
+      ["fertilizer", "growth", "guide"].forEach((t) => {
+        const sec = document.getElementById(`tab-${t}`);
+        const btn = document.getElementById(`tab-btn-${t}`);
+        if (t === tabName) {
+          sec.classList.remove("hidden");
+          btn.classList.add("bg-agri-600", "text-white", "shadow-xs");
+          btn.classList.remove("bg-white", "text-stone-600", "border", "border-stone-200");
+        } else {
+          sec.classList.add("hidden");
+          btn.classList.remove("bg-agri-600", "text-white", "shadow-xs");
+          btn.classList.add("bg-white", "text-stone-600", "border", "border-stone-200");
+        }
       });
+    };
+
+    // Firebase Custom Config Modal
+    window.openConfigModal = function () {
+      const modal = document.getElementById("config-modal");
+      const saved = localStorage.getItem("agrilog_firebase_config");
+      if (saved) {
+        try {
+          document.getElementById("firebase-config-input").value = JSON.stringify(JSON.parse(saved), null, 2);
+        } catch (e) {
+          document.getElementById("firebase-config-input").value = saved;
+        }
+      }
+      document.getElementById("config-error-msg").classList.add("hidden");
+      modal.classList.remove("hidden");
+      modal.classList.add("flex");
+    };
+
+    window.closeConfigModal = function () {
+      const modal = document.getElementById("config-modal");
+      modal.classList.add("hidden");
+      modal.classList.remove("flex");
+    };
+
+    window.saveCustomFirebaseConfig = async function () {
+      const raw = document.getElementById("firebase-config-input").value.trim();
+      const errEl = document.getElementById("config-error-msg");
+      if (!raw) {
+        errEl.textContent = "firebaseConfig を入力してください。";
+        errEl.classList.remove("hidden");
+        return;
+      }
+
+      try {
+        // Allow pasting JS object literal (e.g. { apiKey: "..." }) or strict JSON
+        let cleaned = raw.replace(/^(const|let|var)\s+firebaseConfig\s*=\s*/, "").replace(/;$/, "");
+        // Quote unquoted keys safely
+        cleaned = cleaned.replace(/([{,]\s*)([a-zA-Z0-9_]+)\s*:/g, '$1"$2":');
+        // Replace single quotes with double quotes
+        cleaned = cleaned.replace(/'/g, '"');
+        // Remove trailing commas
+        cleaned = cleaned.replace(/,\s*([}\]])/g, "$1");
+
+        const parsed = JSON.parse(cleaned);
+        if (!parsed.apiKey || !parsed.projectId) {
+          throw new Error("apiKey と projectId が含まれている必要があります。");
+        }
+
+        localStorage.setItem("agrilog_firebase_config", JSON.stringify(parsed));
+        closeConfigModal();
+        showToast("Firebase設定を保存しました。再接続します...", "success");
+        await initFirebase();
+      } catch (e) {
+        errEl.textContent = `形式エラー: ${e.message}`;
+        errEl.classList.remove("hidden");
+      }
+    };
+
+    window.resetCustomFirebaseConfig = async function () {
+      localStorage.removeItem("agrilog_firebase_config");
+      document.getElementById("firebase-config-input").value = "";
+      closeConfigModal();
+      showToast("カスタムFirebase設定をリセットしました。", "info");
+      await initFirebase();
+    };
+
+    // Copy helper (iFrame safe)
+    window.copyText = function (elementId) {
+      const text = document.getElementById(elementId).textContent;
+      const textarea = document.createElement("textarea");
+      textarea.value = text;
+      document.body.appendChild(textarea);
+      textarea.select();
+      document.execCommand("copy");
+      document.body.removeChild(textarea);
+      showToast("クリップボードにコピーしました！", "success");
+    };
+
+    // Toast Notification
+    function showToast(message, type = "info") {
+      const container = document.getElementById("toast-container");
+      const colors = {
+        success: "bg-agri-800 text-white border-agri-600",
+        error: "bg-red-700 text-white border-red-500",
+        warning: "bg-amber-600 text-white border-amber-400",
+        info: "bg-stone-800 text-white border-stone-600"
+      };
+      const icons = {
+        success: "fa-circle-check",
+        error: "fa-circle-exclamation",
+        warning: "fa-triangle-exclamation",
+        info: "fa-circle-info"
+      };
+
+      const toast = document.createElement("div");
+      toast.className = `pointer-events-auto flex items-center gap-2.5 px-4 py-3 rounded-xl shadow-lg border text-xs sm:text-sm font-medium transition-all duration-300 ${colors[type] || colors.info}`;
+      toast.innerHTML = `<i class="fa-solid ${icons[type] || icons.info} shrink-0"></i><span>${escapeHtml(message)}</span>`;
+
+      container.appendChild(toast);
+      setTimeout(() => {
+        toast.style.opacity = "0";
+        toast.style.transform = "translateY(8px)";
+        setTimeout(() => toast.remove(), 300);
+      }, 3800);
+    }
+
+    function getTodayStr() {
+      const d = new Date();
+      const yyyy = d.getFullYear();
+      const mm = String(d.getMonth() + 1).padStart(2, "0");
+      const dd = String(d.getDate()).padStart(2, "0");
+      return `${yyyy}-${mm}-${dd}`;
     }
 
     function escapeHtml(str) {
+      if (str === null || str === undefined) return "";
       return String(str)
         .replace(/&/g, "&amp;")
         .replace(/</g, "&lt;")
@@ -2241,11 +1577,12 @@ firebase deploy --only hosting
         .replace(/'/g, "&#039;");
     }
 
-    // Initialize Game Logic on Startup
-    window.addEventListener('DOMContentLoaded', () => {
-      initFertilizerInputsUI();
-      recalculateFertilizer();
-      initMonster();
+    // Boot Application
+    window.addEventListener("DOMContentLoaded", () => {
+      document.getElementById("fert-date").value = getTodayStr();
+      document.getElementById("growth-date").value = getTodayStr();
+      calculateFertilizer();
+      initFirebase();
     });
   </script>
 </body>
