@@ -629,13 +629,16 @@
               </div>
 
               <!-- Save / Export Action Buttons -->
-              <div class="mt-4 pt-3 border-t border-white/30 flex flex-wrap gap-2 justify-end">
-                <button onclick="saveCalculationToFirestore()" class="dq-btn bg-emerald-800 hover:bg-emerald-700 text-white px-4 py-2 border border-white text-xs font-bold">
-                  📜 ぼうけんの記録に保存
-                </button>
-                <button onclick="exportCurrentCalcCSV()" class="dq-btn bg-gray-800 hover:bg-gray-700 text-white px-4 py-2 border border-white text-xs">
-                  📥 CSVダウンロード
-                </button>
+              <div class="mt-4 pt-3 border-t border-white/30 flex flex-wrap items-center gap-2 justify-between">
+                <div id="calcStatusMsg" class="text-xs text-yellow-300 font-bold"></div>
+                <div class="flex flex-wrap gap-2 justify-end ml-auto">
+                  <button onclick="saveCalculationToFirestore()" class="dq-btn bg-emerald-800 hover:bg-emerald-700 text-white px-4 py-2 border border-white text-xs font-bold">
+                    📜 ぼうけんの記録に保存
+                  </button>
+                  <button onclick="exportCurrentCalcCSV()" class="dq-btn bg-gray-800 hover:bg-gray-700 text-white px-4 py-2 border border-white text-xs">
+                    📥 CSVダウンロード
+                  </button>
+                </div>
               </div>
             </div>
 
@@ -1013,8 +1016,13 @@ firebase deploy --only hosting
       const battleLog = document.getElementById('battleLog');
       if (battleLog) {
         battleLog.innerHTML = `<span class="text-yellow-300">【おしらせ】</span> ${msg}`;
-      } else {
-        console.log(msg);
+      }
+      const calcMsg = document.getElementById('calcStatusMsg');
+      if (calcMsg) {
+        calcMsg.innerText = msg;
+        setTimeout(() => {
+          if (calcMsg.innerText === msg) calcMsg.innerText = '';
+        }, 4000);
       }
     }
 
@@ -1865,10 +1873,31 @@ firebase deploy --only hosting
     }
 
     /* ------------------------------------------------------------------
-       5. FIRESTORE DATABASE HISTORY & LEADERBOARD ACTIONS
+       5. FIRESTORE DATABASE & LOCALSTORAGE FALLBACK HISTORY ACTIONS
        ------------------------------------------------------------------ */
+    function getLocalHistoryKey() {
+      const uid = window.currentUser ? window.currentUser.uid : 'guest_user';
+      return `dq_fertilizer_history_${uid}`;
+    }
+
+    function getLocalHistoryList() {
+      try {
+        const raw = localStorage.getItem(getLocalHistoryKey());
+        return raw ? JSON.parse(raw) : [];
+      } catch (e) {
+        return [];
+      }
+    }
+
+    function saveLocalHistoryList(list) {
+      try {
+        localStorage.setItem(getLocalHistoryKey(), JSON.stringify(list));
+      } catch (e) {
+        console.error("LocalStorage save error", e);
+      }
+    }
+
     async function saveCalculationToFirestore() {
-      if (!window.currentUser) return alertDQ("ログインしてから保存してください。");
       playSfx('select');
 
       const cropName = document.getElementById('cropPresetSelect').selectedOptions[0].text;
@@ -1876,6 +1905,7 @@ firebase deploy --only hosting
       const unitVal = document.getElementById('calcUnitSelect').value;
 
       const record = {
+        id: 'rec_' + Date.now(),
         crop: cropName,
         area: `${areaVal} ${unitVal}`,
         targetN: document.getElementById('targetN').value,
@@ -1885,52 +1915,104 @@ firebase deploy --only hosting
         createdAt: new Date().toISOString()
       };
 
-      try {
-        const colRef = window.collection(window.db, 'artifacts', window.appId, 'users', window.currentUser.uid, 'fertilizer_history');
-        await window.addDoc(colRef, record);
-        alertDQ("📜 施肥記録を「ぼうけんの記録」へ保存しました！");
-        loadUserHistory();
-      } catch (err) {
-        console.error("Save history error", err);
-        alertDQ("保存中にエラーが発生しました。");
+      // Always save to LocalStorage first so it works reliably offline/in preview
+      const localList = getLocalHistoryList();
+      localList.unshift(record);
+      saveLocalHistoryList(localList);
+
+      // Attempt Firestore sync if authenticated with real Firebase config
+      let cloudSaved = false;
+      if (window.currentUser && window.db && window.appId !== 'dq-farmer-rpg-default') {
+        try {
+          const colRef = window.collection(window.db, 'artifacts', window.appId, 'users', window.currentUser.uid, 'fertilizer_history');
+          await window.addDoc(colRef, record);
+          cloudSaved = true;
+        } catch (err) {
+          console.warn("Firestore save fallback to local:", err);
+        }
       }
+
+      alertDQ(cloudSaved ? "📜 クラウドと端末に施肥記録を保存しました！" : "📜 施肥記録を「ぼうけんの記録」へ保存しました！");
+      loadUserHistory();
     }
 
     async function loadUserHistory() {
-      if (!window.currentUser) return;
       const container = document.getElementById('historyListContainer');
+      if (!container) return;
       container.innerHTML = '<div class="text-center py-4 text-gray-400">記録を取得中...</div>';
 
-      try {
-        const colRef = window.collection(window.db, 'artifacts', window.appId, 'users', window.currentUser.uid, 'fertilizer_history');
-        const snap = await window.getDocs(colRef);
+      let records = getLocalHistoryList();
 
-        if (snap.empty) {
-          container.innerHTML = '<div class="text-center py-6 text-gray-400">保存された施肥計算の記録はありません。</div>';
-          return;
+      // Merge from Firestore if available
+      if (window.currentUser && window.db && window.appId !== 'dq-farmer-rpg-default') {
+        try {
+          const colRef = window.collection(window.db, 'artifacts', window.appId, 'users', window.currentUser.uid, 'fertilizer_history');
+          const snap = await window.getDocs(colRef);
+          if (!snap.empty) {
+            const cloudRecords = [];
+            snap.forEach(docSnap => {
+              cloudRecords.push({ docId: docSnap.id, ...docSnap.data() });
+            });
+            // Deduplicate by createdAt
+            const existingDates = new Set(records.map(r => r.createdAt));
+            cloudRecords.forEach(cr => {
+              if (!existingDates.has(cr.createdAt)) {
+                records.push(cr);
+              }
+            });
+          }
+        } catch (e) {
+          console.warn("Firestore read fallback to local:", e);
         }
+      }
 
-        container.innerHTML = '';
-        snap.forEach(docSnap => {
-          const data = docSnap.data();
-          const div = document.createElement('div');
-          div.className = 'p-3 border border-white/30 bg-black/80 flex flex-wrap justify-between items-center gap-2 text-xs';
-          div.innerHTML = `
-            <div>
-              <div class="font-bold text-yellow-300 text-sm">${data.crop} (${data.area})</div>
-              <div class="text-gray-400 text-[10px]">保存日: ${new Date(data.createdAt).toLocaleString()}</div>
-              <div class="text-emerald-400 mt-1">目標: N:${data.targetN} / P:${data.targetP} / K:${data.targetK} kg/10a</div>
-            </div>
-            <button onclick='loadHistoryItemToCalc(${JSON.stringify(data.inputs)})' class="dq-btn bg-yellow-900 border border-white px-3 py-1 text-white hover:bg-yellow-700">
+      // Sort newest first
+      records.sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
+
+      if (records.length === 0) {
+        container.innerHTML = '<div class="text-center py-6 text-gray-400">保存された施肥計算の記録はありません。</div>';
+        return;
+      }
+
+      container.innerHTML = '';
+      records.forEach((data, idx) => {
+        const div = document.createElement('div');
+        div.className = 'p-3 border border-white/30 bg-black/80 flex flex-wrap justify-between items-center gap-2 text-xs';
+        
+        // Build summary of used fertilizers
+        const usedFerts = Object.entries(data.inputs || {})
+          .filter(([_, qty]) => qty > 0)
+          .map(([id, qty]) => {
+            const f = FERTILIZER_DATABASE.find(item => item.id === id);
+            return f ? `${f.name.split(' ')[0]}:${qty}kg` : `${id}:${qty}kg`;
+          })
+          .join(' / ');
+
+        div.innerHTML = `
+          <div class="flex-1 min-w-[200px]">
+            <div class="font-bold text-yellow-300 text-sm">${data.crop} (${data.area})</div>
+            <div class="text-gray-400 text-[10px]">保存日: ${new Date(data.createdAt).toLocaleString()}</div>
+            <div class="text-emerald-400 mt-1">目標: N:${data.targetN} / P:${data.targetP} / K:${data.targetK} kg/10a</div>
+            <div class="text-cyan-300 text-[10px] mt-0.5">${usedFerts || '肥料投入量 0kg'}</div>
+          </div>
+          <div class="flex gap-2">
+            <button onclick='loadHistoryItemToCalc(${JSON.stringify(data.inputs)})' class="dq-btn bg-yellow-900 border border-white px-3 py-1.5 text-white hover:bg-yellow-700">
               🧪 呼び出し
             </button>
-          `;
-          container.appendChild(div);
-        });
-      } catch (e) {
-        console.error(e);
-        container.innerHTML = '<div class="text-center py-4 text-red-400">履歴の取得に失敗しました。</div>';
-      }
+            <button onclick="deleteHistoryItem('${data.id || ''}', '${data.createdAt}')" class="dq-btn bg-red-950 border border-red-400 px-2 py-1.5 text-red-300 hover:bg-red-800">
+              🗑️ 削除
+            </button>
+          </div>
+        `;
+        container.appendChild(div);
+      });
+    }
+
+    function deleteHistoryItem(id, createdAt) {
+      playSfx('select');
+      const localList = getLocalHistoryList().filter(item => item.id !== id && item.createdAt !== createdAt);
+      saveLocalHistoryList(localList);
+      loadUserHistory();
     }
 
     function loadHistoryItemToCalc(inputsObj) {
@@ -2054,6 +2136,7 @@ firebase deploy --only hosting
     window.onFertilizerAmountChange = onFertilizerAmountChange;
     window.saveCalculationToFirestore = saveCalculationToFirestore;
     window.loadUserHistory = loadUserHistory;
+    window.deleteHistoryItem = deleteHistoryItem;
     window.loadHistoryItemToCalc = loadHistoryItemToCalc;
     window.exportCurrentCalcCSV = exportCurrentCalcCSV;
     window.saveAndRefreshLeaderboard = saveAndRefreshLeaderboard;
